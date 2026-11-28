@@ -1,0 +1,19 @@
+name = "replyally-checker"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+# Keep variables and secrets set in the dashboard (ANTHROPIC_API_KEY) across deploys.
+keep_vars = true
+
+[triggers]
+crons = ["*/2 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "replyally-leads"
+database_id = "7d905140-5827-412a-9968-260a050d1584"
+
+[vars]
+CLAUDE_MODEL = "claude-opus-5-5"
+DAILY_CAP_USD = "20"
+JOBS_PER_TICK = "1"
