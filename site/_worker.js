@@ -1,15 +1,17 @@
-// Cloudflare Pages advanced-mode worker: two form endpoints, everything else is static.
+// Cloudflare Pages advanced-mode worker: form and account endpoints, everything else is static.
 const MAX = { business: 200, category: 60, area: 200, email: 254, plan: 20, profiles: 600 };
 
 // Exact wording of the signup "Automatic replies" checkbox (site/index.html, #s-auto).
 // If the wording changes, bump the version so each stored consent points at the text the person saw.
-const AUTO_REPLY_CONSENT_VERSION = "auto-reply-v1-2026-11-30";
+// v2 (2026-11-30): owners change or stop this from their private account link, not by email.
+// The same wording appears on the signup form and on the account page (site/welcome.html, #m-auto).
+const AUTO_REPLY_CONSENT_VERSION = "auto-reply-v2-2026-11-30";
 const AUTO_REPLY_CONSENT_TEXT =
   "Yes, post replies automatically. I authorize Reply Ally to write and publish replies to 4 and 5 star Google reviews " +
-  "on the profile(s) listed above, in my business's name, without asking me to approve each one. Replies to 1 to 3 star " +
-  "reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told " +
-  "about every reply within 48 hours. I can switch to approve-first or stop at any time by emailing hello@replyally.net " +
-  "or by removing Reply Ally as a Manager of my profile.";
+  "on the Google Business Profile(s) I listed, in my business's name, without asking me to approve each one. Replies to " +
+  "1 to 3 star reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. " +
+  "I'll be told about every reply within 48 hours. I can switch to approve-first, pause or stop at any time from my " +
+  "private account link, or by removing Reply Ally as a Manager of my profile.";
 // Business Associate Agreement accepted at signup by healthcare practices (site/baa.html; frozen copy
 // at /baa-v2-2026-11-30). If the agreement changes, publish a new frozen copy and bump this version.
 // v2 (2026-11-30) adds the practice's choice of automatic posting for 4 and 5 star reviews.
@@ -18,11 +20,11 @@ const BAA_VERSION = "baa-v2-2026-11-30";
 const BAA_ALLOWS_AUTO = new Set(["baa-v2-2026-11-30"]);
 // Optional signup box (site/index.html, #s-apiref): OK to name the customer's profile in our
 // Google Business Profile API access application. Same rule: new wording, new version.
-const API_REF_VERSION = "api-ref-v1-2026-11-30";
+const API_REF_VERSION = "api-ref-v2-2026-11-30";
 const API_REF_TEXT =
   "Optional: Reply Ally may name our Google Business Profile in its application to Google for Business Profile API " +
   "access, as a business that uses Reply Ally. Google uses this only to check that Reply Ally manages real, established " +
-  "profiles. We can withdraw this at any time by emailing hello@replyally.net.";
+  "profiles. We can withdraw this at any time from our private account link.";
 const PLANS = new Set(["Starter", "Pro", "Premium"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -150,7 +152,8 @@ async function businessInfo(request, env) {
   if (!TOKEN_RE.test(token)) return json(404, { error: "not_found" });
 
   const lead = await env.DB.prepare(
-    "SELECT id, business, plan, reply_mode, practice_type, is_healthcare, baa_version FROM leads " +
+    "SELECT id, business, plan, reply_mode, practice_type, is_healthcare, baa_version, profiles, api_ref_consent, " +
+      "status, canceled_at FROM leads " +
       "WHERE info_token = ? AND kind = 'signup'"
   ).bind(token).first();
   if (!lead) return json(404, { error: "not_found" });
@@ -159,7 +162,9 @@ async function businessInfo(request, env) {
     const info = await env.DB.prepare(
       "SELECT " + Object.keys(INFO_FIELDS).join(", ") + ", is_healthcare, updated_at FROM business_info WHERE lead_id = ?"
     ).bind(lead.id).first();
-    return json(200, { business: lead.business, plan: lead.plan, info: info || null, settings: replySettings(lead) });
+    return json(200, {
+      business: lead.business, plan: lead.plan, info: info || null, settings: replySettings(lead), account: accountView(lead, env),
+    });
   }
 
   const cols = Object.keys(INFO_FIELDS);
@@ -174,9 +179,21 @@ async function businessInfo(request, env) {
   return json(200, { ok: true });
 }
 
+function accountView(lead, env) {
+  return {
+    profiles: lead.profiles || "",
+    api_ref: !!lead.api_ref_consent,
+    canceled: lead.status === "canceled",
+    canceled_at: lead.canceled_at || null,
+    // Stripe customer portal login link (Pages env var STRIPE_PORTAL_URL); empty until it's switched on.
+    billing_url: (env && typeof env.STRIPE_PORTAL_URL === "string" && env.STRIPE_PORTAL_URL.startsWith("https://billing.stripe.com/"))
+      ? env.STRIPE_PORTAL_URL : "",
+  };
+}
+
 function replySettings(lead) {
   return {
-    reply_mode: lead.reply_mode === "auto" ? "auto" : "approve",
+    reply_mode: lead.reply_mode === "auto" ? "auto" : lead.reply_mode === "paused" ? "paused" : "approve",
     practice_type: lead.practice_type || (lead.is_healthcare ? "healthcare" : null),
     is_healthcare: !!lead.is_healthcare,
     // A healthcare practice on an older BAA must accept the current one before it can switch to automatic.
@@ -198,13 +215,26 @@ async function replyMode(request, env) {
   }
   const token = (typeof data.t === "string" ? data.t : "").trim().toLowerCase();
   if (!TOKEN_RE.test(token)) return json(404, { error: "not_found" });
-  const mode = data.mode === "auto" ? "auto" : data.mode === "approve" ? "approve" : "";
+  const mode = ["auto", "approve", "paused"].includes(data.mode) ? data.mode : "";
   if (!mode) return json(422, { error: "missing_fields" });
   const lead = await env.DB.prepare(
-    "SELECT id, reply_mode, practice_type, is_healthcare, baa_version FROM leads WHERE info_token = ? AND kind = 'signup'"
+    "SELECT id, reply_mode, practice_type, is_healthcare, baa_version, status FROM leads WHERE info_token = ? AND kind = 'signup'"
   ).bind(token).first();
   if (!lead) return json(404, { error: "not_found" });
+  if (lead.status === "canceled") return json(409, { error: "canceled" });
   const ua = clean(request.headers.get("user-agent") || "", 300);
+
+  if (mode === "paused") {
+    // Pause: nothing is drafted or posted until the owner picks a mode again.
+    await env.DB.prepare(
+      "UPDATE leads SET reply_mode = 'paused', " +
+        "consent_revoked_at = CASE WHEN reply_mode = 'auto' THEN datetime('now') ELSE consent_revoked_at END, " +
+        "reply_mode_changed_at = datetime('now') WHERE id = ?"
+    ).bind(lead.id).run();
+    await env.DB.prepare("INSERT INTO reply_mode_events (lead_id, mode, user_agent) VALUES (?, 'paused', ?)")
+      .bind(lead.id, ua).run();
+    return json(200, { ok: true, settings: replySettings({ ...lead, reply_mode: "paused" }) });
+  }
 
   if (mode === "approve") {
     await env.DB.prepare(
@@ -244,6 +274,66 @@ async function replyMode(request, env) {
   });
 }
 
+// POST /api/account {t, action, ...}: everything else an owner manages from the private link.
+//   profiles {profiles}   change which Google profiles we cover
+//   api_ref {on}          give or withdraw the OK to name the profile in our Google API application
+//   cancel                stop all replies and close the account (billing is handled in Stripe's portal)
+//   reopen                undo a cancellation (replies restart as review-first)
+async function account(request, env) {
+  if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
+  let data;
+  try {
+    data = await request.json();
+  } catch {
+    return json(400, { error: "bad_json" });
+  }
+  const token = (typeof data.t === "string" ? data.t : "").trim().toLowerCase();
+  if (!TOKEN_RE.test(token)) return json(404, { error: "not_found" });
+  const q = "SELECT id, business, plan, reply_mode, practice_type, is_healthcare, baa_version, profiles, api_ref_consent, " +
+    "status, canceled_at FROM leads WHERE info_token = ? AND kind = 'signup'";
+  const lead = await env.DB.prepare(q).bind(token).first();
+  if (!lead) return json(404, { error: "not_found" });
+  const ua = clean(request.headers.get("user-agent") || "", 300);
+  const log = (action, detail) => env.DB.prepare(
+    "INSERT INTO account_events (lead_id, action, detail, user_agent) VALUES (?, ?, ?, ?)"
+  ).bind(lead.id, action, detail, ua).run();
+  const action = data.action;
+  const canceled = lead.status === "canceled";
+
+  if (action === "profiles") {
+    if (canceled) return json(409, { error: "canceled" });
+    const profiles = clean(data.profiles, MAX.profiles);
+    if (!profiles) return json(422, { error: "missing_fields" });
+    await env.DB.prepare("UPDATE leads SET profiles = ? WHERE id = ?").bind(profiles, lead.id).run();
+    await log("profiles", profiles);
+  } else if (action === "api_ref") {
+    const on = data.on === true || data.on === "on";
+    await env.DB.prepare(
+      "UPDATE leads SET api_ref_consent = ?, api_ref_version = ?, api_ref_text = ?, api_ref_at = " +
+        (on ? "datetime('now')" : "api_ref_at") + ", api_ref_withdrawn_at = " + (on ? "NULL" : "datetime('now')") + " WHERE id = ?"
+    ).bind(on ? 1 : 0, on ? API_REF_VERSION : null, on ? API_REF_TEXT : null, lead.id).run();
+    await log(on ? "api_ref_on" : "api_ref_off", on ? API_REF_VERSION : null);
+  } else if (action === "cancel") {
+    if (canceled) return json(200, { ok: true, account: accountView(lead, env), settings: replySettings(lead) });
+    await env.DB.prepare(
+      "UPDATE leads SET status = 'canceled', canceled_at = datetime('now'), reply_mode = 'paused', " +
+        "consent_revoked_at = CASE WHEN reply_mode = 'auto' THEN datetime('now') ELSE consent_revoked_at END, " +
+        "reply_mode_changed_at = datetime('now') WHERE id = ?"
+    ).bind(lead.id).run();
+    await log("cancel", clean(data.reason, 500) || null);
+  } else if (action === "reopen") {
+    if (!canceled) return json(409, { error: "not_canceled" });
+    await env.DB.prepare(
+      "UPDATE leads SET status = 'active', canceled_at = NULL, reply_mode = 'approve', reply_mode_changed_at = datetime('now') WHERE id = ?"
+    ).bind(lead.id).run();
+    await log("reopen", null);
+  } else {
+    return json(422, { error: "unknown_action" });
+  }
+  const fresh = await env.DB.prepare(q).bind(token).first();
+  return json(200, { ok: true, account: accountView(fresh, env), settings: replySettings(fresh) });
+}
+
 // POST /api/checkout-done {t, plan}: the /welcome page calls this when Stripe sends the owner back
 // after finishing checkout. Until then a signup is only a started checkout, and the welcome email waits.
 async function checkoutDone(request, env) {
@@ -275,6 +365,7 @@ export default {
     if (url.pathname === "/api/business-info") return businessInfo(request, env);
     if (url.pathname === "/api/reply-mode") return replyMode(request, env);
     if (url.pathname === "/api/checkout-done") return checkoutDone(request, env);
+    if (url.pathname === "/api/account") return account(request, env);
     return env.ASSETS.fetch(request);
   },
 };

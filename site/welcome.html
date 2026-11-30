@@ -34,10 +34,11 @@ textarea { min-height: 84px; resize: vertical; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 22px; }
 .btn { background: var(--harbor); color: #fff; border: 0; border-radius: 10px; padding: 12px 20px; font: 600 1rem "Public Sans", system-ui, sans-serif; cursor: pointer; }
 @media (prefers-color-scheme: dark) { .btn { color: #06161b; } }
+a.btn { display: inline-block; text-decoration: none; text-align: center; }
 .btn.secondary { background: transparent; color: var(--harbor); border: 1px solid var(--line); }
 .link-box { display: flex; gap: 8px; margin-top: 8px; }
 .link-box input { flex: 1; min-width: 0; margin-top: 0; font-size: 0.9rem; }
-#info-status { margin: 0; font-size: 0.95rem; }
+#info-status, .status { margin: 0; font-size: 0.95rem; }
 [hidden] { display: none !important; }
 .hp { position: absolute; left: -9999px; }
 </style>
@@ -45,20 +46,20 @@ textarea { min-height: 84px; resize: vertical; }
 <body>
 <main>
 <a class="back" href="/">← Reply Ally</a>
-<h1>Your free trial has started</h1>
+<h1 id="page-title">Your free trial has started</h1>
 <p id="plan-line">Thanks for starting your 14-day Reply Ally trial.</p>
 
 <h2>What happens next</h2>
 <ul>
 <li>Within 1 business day we'll email you from hello@replyally.net to connect your Google Business Profile, so we can start answering your reviews.</li>
 <li>You won't be charged during the trial. If you'd like to keep going after 14 days, Stripe will ask you to add a card. If you don't, your trial simply stops.</li>
-<li>Questions, or want to cancel? Just reply to any of our emails or write to <a href="mailto:hello@replyally.net">hello@replyally.net</a>.</li>
+<li>Want to change how replies are posted, pause, or cancel? Do it anytime from your private account link (on this page, and in your welcome email). No email needed.</li>
 </ul>
 
 <section class="card" id="about" hidden>
   <h2>Optional: tell us about your business</h2>
   <p>Answers here help us write replies that sound like you. Every question is optional, and you can skip this whole page. If you leave it empty, we'll learn your tone from the replies you've already written on Google.</p>
-  <p><strong>Your private link.</strong> Come back to this page anytime to change your answers. Keep the link to yourself, since anyone who has it can see and edit this page. Lost it? Email <a href="mailto:hello@replyally.net">hello@replyally.net</a> and we'll resend it.</p>
+  <p><strong>Your private link.</strong> Come back to this page anytime to change your answers or your account settings. Keep the link to yourself, since anyone who has it can see and edit this page. Lost it? Email <a href="mailto:hello@replyally.net">hello@replyally.net</a> and we'll resend it.</p>
   <div class="link-box"><input type="text" id="info-link" readonly aria-label="Your private link"><button class="btn secondary" type="button" id="copy-link">Copy</button></div>
 
   <form id="info-form" novalidate>
@@ -90,7 +91,8 @@ textarea { min-height: 84px; resize: vertical; }
   <p id="mode-now"></p>
   <form id="mode-form" novalidate>
     <label class="check" for="m-approve"><input type="radio" id="m-approve" name="mode" value="approve"> <span><strong>Let me review every reply first,</strong> including 4 and 5 star reviews. Nothing is posted until I approve it.</span></label>
-    <label class="check" for="m-auto"><input type="radio" id="m-auto" name="mode" value="auto"> <span><strong>Yes, post replies automatically.</strong> I authorize Reply Ally to write and publish replies to 4 and 5 star Google reviews on the profile(s) I listed at signup, in my business's name, without asking me to approve each one. Replies to 1 to 3 star reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told about every reply within 48 hours. I can switch to approve-first or stop at any time by emailing hello@replyally.net or by removing Reply Ally as a Manager of my profile.</span></label>
+    <label class="check" for="m-paused"><input type="radio" id="m-paused" name="mode" value="paused"> <span><strong>Pause all replies.</strong> Nothing is drafted or posted until I choose another option here.</span></label>
+    <label class="check" for="m-auto"><input type="radio" id="m-auto" name="mode" value="auto"> <span><strong>Yes, post replies automatically.</strong> I authorize Reply Ally to write and publish replies to 4 and 5 star Google reviews on the Google Business Profile(s) I listed, in my business's name, without asking me to approve each one. Replies to 1 to 3 star reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told about every reply within 48 hours. I can switch to approve-first, pause or stop at any time from my private account link, or by removing Reply Ally as a Manager of my profile.</span></label>
     <div class="notice" id="health-mode-notice" hidden>
       <p>For healthcare practices, automatic replies are warm, generic replies of 2 to 3 sentences from a pre-written set. They never confirm that a reviewer is a patient or mention any health details.</p>
     </div>
@@ -105,6 +107,38 @@ textarea { min-height: 84px; resize: vertical; }
     </div>
     <p id="mode-status" role="status"></p>
   </form>
+</section>
+<section class="card" id="acct-profiles" hidden>
+  <h2>Google profiles we cover</h2>
+  <form id="profiles-form" novalidate>
+    <label for="a-profiles">Name and address as shown on Google, one per line<textarea id="a-profiles" name="profiles" maxlength="600" required></textarea></label>
+    <div class="row"><button class="btn" type="submit">Save profiles</button></div>
+    <p class="status" id="profiles-status" role="status"></p>
+  </form>
+</section>
+<section class="card" id="acct-apiref" hidden>
+  <h2>Google application</h2>
+  <form id="apiref-form" novalidate>
+    <label class="check" for="a-apiref"><input type="checkbox" id="a-apiref" name="on"> <span>Optional: Reply Ally may name our Google Business Profile in its application to Google for Business Profile API access, as a business that uses Reply Ally. Google uses this only to check that Reply Ally manages real, established profiles. We can withdraw this at any time from our private account link.</span></label>
+    <div class="row"><button class="btn secondary" type="submit">Save</button></div>
+    <p class="status" id="apiref-status" role="status"></p>
+  </form>
+</section>
+<section class="card" id="acct-billing" hidden>
+  <h2>Plan, billing and cancelling</h2>
+  <p id="billing-line"></p>
+  <p id="billing-portal" hidden><a class="btn secondary" id="billing-link" href="#" target="_blank" rel="noopener">Manage billing in Stripe</a></p>
+  <div id="cancel-box">
+    <p>Cancelling stops all replies right away. We stop using your Google profile access, and you can remove Reply Ally as a Manager of your profile whenever you like.</p>
+    <label for="a-reason">Anything we could do better? (optional)<textarea id="a-reason" maxlength="500"></textarea></label>
+    <label class="check" for="a-confirm"><input type="checkbox" id="a-confirm"> <span>Yes, cancel my Reply Ally account.</span></label>
+    <div class="row"><button class="btn" type="button" id="cancel-btn">Cancel my account</button></div>
+  </div>
+  <div id="reopen-box" hidden>
+    <p class="notice" id="canceled-line"></p>
+    <div class="row"><button class="btn" type="button" id="reopen-btn">Reopen my account</button></div>
+  </div>
+  <p class="status" id="billing-status" role="status"></p>
 </section>
 <p id="no-link" hidden>Want to tell us how you like to sound? Your welcome email has a private link to an optional page about your business. You can also just reply to that email.</p>
 </main>
@@ -136,6 +170,7 @@ textarea { min-height: 84px; resize: vertical; }
     fetch('/api/checkout-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: token, plan: plan }) }).catch(function () {});
   }
 
+  if (params.get('t')) { document.getElementById('page-title').textContent = 'Your Reply Ally account'; document.title = 'Your account \u00b7 Reply Ally'; }
   var link = location.origin + '/welcome?t=' + token + '#about';
   document.getElementById('info-link').value = link;
   document.getElementById('copy-link').addEventListener('click', function () {
@@ -156,6 +191,7 @@ textarea { min-height: 84px; resize: vertical; }
   function describe(st) {
     document.getElementById('mode-now').textContent = st.reply_mode === 'auto'
       ? 'Right now, replies to 4 and 5 star reviews are posted automatically. Everything else comes to you to approve first.'
+      : st.reply_mode === 'paused' ? 'Right now, replies are paused. Nothing is drafted or posted.'
       : 'Right now, every reply comes to you to approve before it is posted.';
   }
   function syncMode() {
@@ -168,7 +204,7 @@ textarea { min-height: 84px; resize: vertical; }
     current = st;
     settingsCard.hidden = false;
     describe(st);
-    document.getElementById(st.reply_mode === 'auto' ? 'm-auto' : 'm-approve').checked = true;
+    document.getElementById(st.reply_mode === 'auto' ? 'm-auto' : st.reply_mode === 'paused' ? 'm-paused' : 'm-approve').checked = true;
     document.getElementById('health-mode-notice').hidden = !st.is_healthcare;
     document.getElementById('baa-ver').textContent = st.baa_version;
     syncMode();
@@ -199,11 +235,63 @@ textarea { min-height: 84px; resize: vertical; }
   });
   health.addEventListener('change', syncHealth);
 
+  // Account: profiles, Google application OK, billing and cancelling.
+  var acctPlan = '';
+  function say(el, text, ok) { el.textContent = text; el.style.color = ok ? 'var(--ok)' : 'var(--bad)'; }
+  function accountPost(body, statusEl, okText) {
+    body.t = token;
+    statusEl.textContent = 'Saving\u2026';
+    statusEl.style.color = 'var(--muted)';
+    return fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (res) { showAccount(res.account); showSettings(res.settings); say(statusEl, okText, true); })
+      .catch(function () { say(statusEl, 'Something went wrong, so this wasn\u2019t saved. Please try again.', false); });
+  }
+  function showAccount(a) {
+    ['acct-profiles', 'acct-apiref', 'acct-billing'].forEach(function (id) { document.getElementById(id).hidden = false; });
+    document.getElementById('a-profiles').value = a.profiles || '';
+    document.getElementById('a-apiref').checked = !!a.api_ref;
+    var portal = document.getElementById('billing-portal');
+    portal.hidden = !a.billing_url;
+    if (a.billing_url) document.getElementById('billing-link').href = a.billing_url;
+    document.getElementById('billing-line').textContent = (acctPlan ? 'Plan: ' + acctPlan + '. ' : '') +
+      (a.billing_url ? 'Change your plan, update your card or stop billing in Stripe\u2019s secure page, using the email you signed up with.'
+        : 'During your free trial nothing is charged. If you don\u2019t add a card, your trial simply stops.');
+    document.getElementById('cancel-box').hidden = a.canceled;
+    document.getElementById('reopen-box').hidden = !a.canceled;
+    document.getElementById('canceled-line').textContent = a.canceled
+      ? 'Your account was cancelled' + (a.canceled_at ? ' on ' + a.canceled_at + ' UTC' : '') + '. No replies are being drafted or posted.' +
+        (a.billing_url ? ' If you added a card, make sure your plan is also cancelled in Stripe above.' : '')
+      : '';
+    settingsCard.querySelectorAll('input, button').forEach(function (el) { el.disabled = a.canceled; });
+    document.getElementById('profiles-form').querySelectorAll('textarea, button').forEach(function (el) { el.disabled = a.canceled; });
+  }
+  document.getElementById('profiles-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var st = document.getElementById('profiles-status');
+    if (!document.getElementById('a-profiles').value.trim()) return say(st, 'Please list at least one profile.', false);
+    accountPost({ action: 'profiles', profiles: document.getElementById('a-profiles').value }, st, 'Saved. We\u2019ll cover these profiles from now on.');
+  });
+  document.getElementById('apiref-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    accountPost({ action: 'api_ref', on: document.getElementById('a-apiref').checked }, document.getElementById('apiref-status'), 'Saved.');
+  });
+  document.getElementById('cancel-btn').addEventListener('click', function () {
+    var st = document.getElementById('billing-status');
+    if (!document.getElementById('a-confirm').checked) return say(st, 'Please tick the box to confirm.', false);
+    accountPost({ action: 'cancel', reason: document.getElementById('a-reason').value }, st, 'Your account is cancelled. All replies have stopped.');
+  });
+  document.getElementById('reopen-btn').addEventListener('click', function () {
+    accountPost({ action: 'reopen' }, document.getElementById('billing-status'), 'Welcome back. Replies restart as review-first, and you can change that above.');
+  });
+
   fetch('/api/business-info?t=' + token)
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (res) {
       section.hidden = false;
+      acctPlan = res.plan || '';
       if (res.settings) showSettings(res.settings);
+      if (res.account) showAccount(res.account);
       if (!plan && res.plan) document.getElementById('plan-line').textContent = 'Your Reply Ally ' + res.plan + ' trial' + (res.business ? ' for ' + res.business : '') + '.';
       var info = res.info;
       if (info) {
