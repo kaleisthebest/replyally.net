@@ -55,6 +55,8 @@ test("healthcare templates pass the checks and never confirm a patient", () => {
       const t = healthcareReply(k, phone);
       assert.deepEqual(checkReply(t, { healthcare: true }), [], `${k}: ${t}`);
       assert.ok(!/\{phone/.test(t));
+      const sentences = t.split(/[.!?](\s|$)/).filter((x) => x && x.trim().length > 3).length;
+      assert.ok(sentences >= 2, `${k} should be at least 2 sentences: ${t}`);
     }
   }
   assert.match(pickHealthcareTemplate(5, "abc"), /^positive/);
@@ -77,4 +79,9 @@ test("sensitive detection", () => {
   assert.equal(sensitiveReason("I got food poisoning"), "health");
   assert.equal(sensitiveReason("Friendly staff, quick service"), null);
   assert.equal(sensitiveReason(null), null);
+});
+
+test("'a great deal' is not an offer, but a deal is", () => {
+  assert.deepEqual(checkReply("That means a great deal to us. Thank you!"), []);
+  assert.ok(checkReply("Ask about our holiday deal").includes("discount_or_offer"));
 });

@@ -12,7 +12,7 @@ Cloudflare Worker `replyally-engine`. A cron run every 10 minutes finds new Goog
 
    | Case | What happens |
    |---|---|
-   | Healthcare (`is_healthcare`, `practice_type` healthcare/medical/dental, or **Vitastat by name/email/profile**) | Approve-first, always. Fixed privacy-safe reply. Review text and reviewer name are never stored, emailed or sent to Claude. |
+   | Healthcare (`is_healthcare`, `practice_type` healthcare/medical/dental, or **Vitastat by name/email/profile**) | Approve-first, always. Fixed privacy-safe reply of 2-3 warm sentences (4 positive and 3 negative variants). Review text and reviewer name are never stored, emailed or sent to Claude. |
    | Starter plan, 1-3 stars | No reply (`not_in_plan`) |
    | Sensitive (legal, injury, health, billing, discrimination, threats, private info) | Claude drafts, owner approves |
    | 1-3 stars | Claude drafts, owner approves |

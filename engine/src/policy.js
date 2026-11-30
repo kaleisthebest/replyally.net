@@ -92,12 +92,16 @@ export function decideRoute(client, review, opts = {}) {
 
 // ---------- healthcare fixed replies (HIPAA: never confirm a patient, no details, no names) ----------
 
+// Each is 2-3 warm sentences (user ask 2026-11-30), never just "Thank you". None mention a visit,
+// treatment, condition, staff or names, and none suggest the reviewer is a patient.
 export const HEALTHCARE_TEMPLATES = {
-  positive_1: "Thank you for taking the time to share your feedback. We're always working to provide a great experience.{phone}",
-  positive_2: "Thank you for your kind words. We appreciate you taking a moment to leave a review.{phone}",
-  positive_3: "We appreciate your feedback and thank you for sharing it. Our team works hard to provide a welcoming experience.{phone}",
-  negative_1: "Thank you for your feedback. We take every comment seriously. Because of privacy rules, we can't discuss specifics here, but we'd welcome a call{phoneAt} so we can talk directly.",
-  negative_2: "Thank you for sharing this. We're sorry to hear about your experience. To protect everyone's privacy we don't discuss details online, but we'd like to talk with you directly. Please contact our office{phoneAt}.",
+  positive_1: "Thank you so much for taking the time to share such kind words. Our whole team works hard to make everyone who walks through our doors feel welcome and respected, and feedback like this means so much to us.{phone}",
+  positive_2: "We truly appreciate you leaving this review. It's wonderful to hear positive feedback, and we'll be sure to share it with our team. We look forward to continuing to serve our community.{phone}",
+  positive_3: "Thank you for your thoughtful review. Creating a friendly, comfortable environment is something we care deeply about, and we're grateful you took a moment to let us know.{phone}",
+  positive_4: "Thank you for the wonderful feedback. Hearing from our community encourages our team every day, and we're grateful for your support.{phone}",
+  negative_1: "Thank you for taking the time to share your feedback. We take every comment seriously and are always looking for ways to improve. Because of privacy rules, we can't discuss any specifics here, but we'd welcome the chance to talk with you directly{phoneAt}.",
+  negative_2: "We're sorry to hear you were disappointed, and we appreciate you letting us know. To protect everyone's privacy we don't discuss details online, but we would truly like to hear more and make things right. Please contact our office{phoneAt}.",
+  negative_3: "Thank you for sharing your concerns with us. Your feedback helps us improve, and we take it seriously. Privacy rules keep us from responding to specifics in a public forum, so please reach out to our office{phoneAt} so we can talk directly.",
 };
 
 export function healthcareTemplateKeys(stars) {
@@ -127,7 +131,7 @@ const MAX_REPLY_CHARS = 4000; // Google allows 4096 bytes; leave room
 const URL_RE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|co|io|us|biz|info|ly)\b)/i;
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const PRICE_RE = /(\$\s?\d|\d+\s?(dollars|bucks|usd)\b|\d+\s?%|\bpercent\b|\bhalf off\b)/i;
-const DEAL_RE = /\b(discount\w*|coupon\w*|promo(tion)?s?|promo code|voucher\w*|gift cards?|% off|off your next|special offer|deal|rebate|reward\w*|incentive\w*|free (gift|service|visit|item|meal|month))\b/i;
+const DEAL_RE = /\b(discount\w*|coupon\w*|promo(tion)?s?|promo code|voucher\w*|gift cards?|% off|off your next|special offer|(?<!(a great|a good) )deals?|rebate|reward\w*|incentive\w*|free (gift|service|visit|item|meal|month))\b/i;
 const HEALTH_WORDS_RE = /\b(your (visit|appointment|treatment|procedure|care|condition|diagnosis|doctor|provider|results|surgery|cleaning)|as your (doctor|dentist|provider)|feeling better|patient)\b/i;
 
 // Returns a list of problems; empty means the reply may be posted.
