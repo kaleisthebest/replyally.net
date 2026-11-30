@@ -142,9 +142,18 @@ async function handleNew(env, g, s, stats) {
     } else {
       if ((await spentToday(env)) >= s.dailyCapUsd) { stats.waiting++; continue; }
       try {
-        const d = await draftReply(env, client, review);
+        let d = await draftReply(env, client, review);
+        usage = { ...(d.usage || {}) };
+        // Too short (under 2 sentences)? Ask once more; if it's still short the check below holds it for the owner.
+        if (checkReply(d.reply).includes("too_short")) {
+          const d2 = await draftReply(env, client, review, {
+            hint: "Your last draft was too short. Write 2 to 4 full sentences.",
+          });
+          usage.input_tokens = (usage.input_tokens || 0) + (d2.usage?.input_tokens || 0);
+          usage.output_tokens = (usage.output_tokens || 0) + (d2.usage?.output_tokens || 0);
+          if (d2.reply) d = { ...d2, needsOwner: d.needsOwner || d2.needsOwner };
+        }
         text = d.reply;
-        usage = d.usage || {};
         if (d.needsOwner && route === "auto") { route = "approve"; reason = "claude_flag"; }
       } catch (e) {
         if (e.retryLater) { stats.waiting++; continue; }

@@ -35,7 +35,7 @@ function stubClaude() {
       calls.push(JSON.parse(init.body));
       return new Response(JSON.stringify({
         stop_reason: "end_turn", usage: { input_tokens: 500, output_tokens: 60 },
-        content: [{ type: "text", text: JSON.stringify({ reply: "Thanks so much for the review! - Joe", needs_owner: false, owner_reason: "" }) }],
+        content: [{ type: "text", text: JSON.stringify({ reply: "Thanks so much for the review! We're glad the repair went smoothly and hope to help again. - Joe", needs_owner: false, owner_reason: "" }) }],
       }), { status: 200 });
     }
     throw new Error("unexpected network call to " + url);
@@ -178,4 +178,27 @@ test("status endpoint shows safe modes and no secrets", async () => {
   assert.equal(s.dry_run, true);
   const denied = await worker.fetch(new Request("https://engine.test/run", { method: "POST" }), { DB });
   assert.equal(denied.status, 401);
+});
+
+test("a one-line Claude draft is retried, and held for the owner if still short", async () => {
+  const { DB, auto } = setup();
+  DB.prepare("UPDATE gbp_locations SET status = 'paused' WHERE lead_id != ?").bind(auto).run();
+  const env = { DB, GOOGLE_MODE: "mock", DRY_RUN: "true", REVIEWS_PER_TICK: "50", ANTHROPIC_API_KEY: "test" };
+  let calls = 0;
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(JSON.stringify({ stop_reason: "end_turn", usage: {},
+      content: [{ type: "text", text: JSON.stringify({ reply: "Thank you!", needs_owner: false, owner_reason: "" }) }] }));
+  };
+  try {
+    await runOnce(env, { google: new MockGoogle(env) });
+  } finally {
+    globalThis.fetch = orig;
+  }
+  const r1 = DB.prepare("SELECT * FROM reviews WHERE lead_id = ? AND google_review_id = 'mock-r1'").bind(auto).first();
+  assert.equal(r1.status, "awaiting_approval");
+  assert.equal(r1.route_reason, "check:too_short");
+  assert.equal(calls, 8); // 4 reviews, each drafted twice
+  assert.equal(DB.prepare("SELECT COUNT(*) n FROM reviews WHERE status = 'posted'").first().n, 0);
 });

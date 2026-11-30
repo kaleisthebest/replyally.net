@@ -20,7 +20,8 @@ export function estCost(usage) {
 const SYSTEM = `You write short public replies, as the business owner, to Google reviews of a local business.
 
 Rules you must always follow:
-- Thank the reviewer. Sound like a real, warm local business owner, not a marketer. 1 to 4 sentences.
+- Thank the reviewer. Sound like a real, warm local business owner, not a marketer.
+- Always write 2 to 4 full sentences, even for a rating with no text. Never reply with a single line like "Thank you!".
 - Match the review: specific and grateful for praise; calm, sorry and helpful for complaints. Never argue, blame, or correct the customer in public.
 - Only state facts that appear in the business info. Never invent services, staff names, hours, policies or promises.
 - Never include links, web addresses, email addresses, prices, percentages, discounts, coupons, deals, free offers, gifts or rewards of any kind.
@@ -72,7 +73,7 @@ export function buildPrompt(client, review) {
   );
 }
 
-export async function draftReply(env, client, review) {
+export async function draftReply(env, client, review, { hint } = {}) {
   if ((env.CLAUDE_MODE || "").toLowerCase() === "mock") {
     const low = review.star_rating <= 3;
     return {
@@ -98,7 +99,7 @@ export async function draftReply(env, client, review) {
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       fallbacks: "default",
       system: SYSTEM,
-      messages: [{ role: "user", content: buildPrompt(client, review) }],
+      messages: [{ role: "user", content: buildPrompt(client, review) + (hint ? `\n\n${hint}` : "") }],
     }),
   });
   const body = await res.json().catch(() => ({}));

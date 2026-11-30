@@ -19,7 +19,7 @@ Cloudflare Worker `replyally-engine`. A cron run every 10 minutes finds new Goog
    | 4-5 stars **with** `reply_mode='auto'`, `auto_reply_consent=1`, not revoked, `review_all=0` | Claude drafts, posted automatically |
    | 4-5 stars otherwise | Claude drafts, owner approves |
 
-   An auto reply goes to the owner instead when Claude flags it, or when it fails the reply checks: no links, emails, prices, percentages, discounts, coupons, offers or rewards, and for healthcare no wording that suggests a patient.
+   An auto reply goes to the owner instead when Claude flags it, or when it fails the reply checks: at least 2 full sentences (a short Claude draft is retried once), no links, emails, prices, percentages, discounts, coupons, offers or rewards, and for healthcare no wording that suggests a patient.
 4. **Approval email.** The email holds a private link, `/r/<token>`, valid for 14 days (only a SHA-256 hash of the token is stored). Opening the page changes nothing. The owner clicks Approve (with optional edits) or Skip, and an approved reply is posted right away. Healthcare owners choose between fixed replies and can't type free text.
 5. **48-hour notice.** Auto-posted replies are batched into one email per client after 12 hours. Approving a reply counts as telling the owner about it.
 6. **Expire and purge.** Approval links expire after 14 days. After 30 days, review text, reviewer names, drafts and email bodies are cleared.

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  clientFrom, decideRoute, sensitiveReason, checkReply, healthcareReply, HEALTHCARE_TEMPLATES, pickHealthcareTemplate,
+  countSentences, clientFrom, decideRoute, sensitiveReason, checkReply, healthcareReply, HEALTHCARE_TEMPLATES, pickHealthcareTemplate,
 } from "../src/policy.js";
 
 const lead = (o) => ({ id: 1, business: "Joe's Plumbing", email: "o@example.com", plan: "Pro", reply_mode: "auto", auto_reply_consent: 1, ...o });
@@ -64,7 +64,7 @@ test("healthcare templates pass the checks and never confirm a patient", () => {
 });
 
 test("reply checks block links, prices, discounts and health details", () => {
-  assert.deepEqual(checkReply("Thanks so much for the kind words!"), []);
+  assert.deepEqual(checkReply("Thanks so much for the kind words! We hope to see you again soon."), []);
   assert.ok(checkReply("See www.example.com").includes("link"));
   assert.ok(checkReply("Visit joesplumbing.com").includes("link"));
   assert.ok(checkReply("Only $49 next time").includes("price"));
@@ -82,6 +82,13 @@ test("sensitive detection", () => {
 });
 
 test("'a great deal' is not an offer, but a deal is", () => {
-  assert.deepEqual(checkReply("That means a great deal to us. Thank you!"), []);
+  assert.deepEqual(checkReply("That means a great deal to us. Thank you for stopping by!"), []);
   assert.ok(checkReply("Ask about our holiday deal").includes("discount_or_offer"));
+});
+
+test("replies must be at least 2 full sentences", () => {
+  assert.ok(checkReply("Thank you!").includes("too_short"));
+  assert.ok(checkReply("Thanks so much for the kind review! - Joe").includes("too_short"));
+  assert.deepEqual(checkReply("Thanks so much for the kind review! We hope to see you again soon. - Joe"), []);
+  assert.equal(countSentences("One two three. Four five six! Seven eight nine?"), 3);
 });

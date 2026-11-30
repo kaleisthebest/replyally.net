@@ -134,11 +134,22 @@ const PRICE_RE = /(\$\s?\d|\d+\s?(dollars|bucks|usd)\b|\d+\s?%|\bpercent\b|\bhal
 const DEAL_RE = /\b(discount\w*|coupon\w*|promo(tion)?s?|promo code|voucher\w*|gift cards?|% off|off your next|special offer|(?<!(a great|a good) )deals?|rebate|reward\w*|incentive\w*|free (gift|service|visit|item|meal|month))\b/i;
 const HEALTH_WORDS_RE = /\b(your (visit|appointment|treatment|procedure|care|condition|diagnosis|doctor|provider|results|surgery|cleaning)|as your (doctor|dentist|provider)|feeling better|patient)\b/i;
 
+// Every reply must be at least 2 full sentences (user rule 2026-11-30: "at least 2-3 sentences").
+export const MIN_SENTENCES = 2;
+
+// Counts sentences of at least 3 words, so "Thanks!" or a "- Joe" sign-off doesn't count.
+export function countSentences(text) {
+  return String(text || "")
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((s) => s.trim().split(/\s+/).filter((w) => /[a-z]/i.test(w)).length >= 3).length;
+}
+
 // Returns a list of problems; empty means the reply may be posted.
 export function checkReply(text, { healthcare = false } = {}) {
   const problems = [];
   const t = (text || "").trim();
   if (!t) problems.push("empty");
+  else if (countSentences(t) < MIN_SENTENCES) problems.push("too_short");
   if (t.length > MAX_REPLY_CHARS) problems.push("too_long");
   if (URL_RE.test(t)) problems.push("link");
   if (EMAIL_RE.test(t)) problems.push("email_address");
@@ -150,6 +161,7 @@ export function checkReply(text, { healthcare = false } = {}) {
 
 export const PROBLEM_TEXT = {
   empty: "The reply is empty.",
+  too_short: "Please write at least 2 full sentences.",
   too_long: "The reply is too long for Google (keep it under 4,000 characters).",
   link: "Replies can't include links or web addresses.",
   email_address: "Replies can't include email addresses.",
