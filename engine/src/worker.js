@@ -90,6 +90,10 @@ async function approval(request, env, token) {
   const review = await findByToken(env, token);
   if (!review) return page("Not found", `<div class="card"><h1>This link isn't valid.</h1><p>It may have expired. Email hello@replyally.net if you need help.</p></div>`, 404);
   const healthcare = review.healthcare === 1;
+  const client = await loadClient(env, review.lead_id);
+  if (!client || client.canceled) {
+    return page("Canceled", `<div class="card"><h1>Your Reply Ally account is canceled.</h1><p>Nothing will be posted. Email hello@replyally.net if this is a mistake.</p></div>`);
+  }
   const open = review.status === "awaiting_approval" && review.approval_expires_at > sqlNow();
   // GET never changes anything (email link scanners open links).
   if (request.method === "GET") return open ? renderApproval(review, { token, healthcare }) : renderDone(review);
@@ -124,7 +128,7 @@ async function approval(request, env, token) {
   ).bind(text, templateKey, review.id).run();
   if (upd.meta.changes) await postOne(env, googleClient(env), review.id);
   const after = await findByToken(env, token);
-  return renderDone(after || review);
+  return renderDone({ ...(after || review), paused: client.paused });
 }
 
 function sqlNow() {

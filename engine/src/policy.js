@@ -38,7 +38,10 @@ export function clientFrom(lead, info, settings) {
     locked,
     autoConsent,
     consentVersion: lead.consent_version || null,
-    paused: settings.paused === 1,
+    // Paused or canceled from the owner's private link (PR #8), or paused by us in reply_settings.
+    canceled: lead.status === "canceled" || !!lead.canceled_at,
+    paused: settings.paused === 1 || lead.reply_mode === "paused" || lead.status === "canceled" || !!lead.canceled_at,
+    profiles: lead.profiles || "",
     officePhone: settings.office_phone || null,
     // Business info feeds the Claude prompt. Never used for healthcare (they get fixed text).
     info: healthcare ? {} : {
@@ -46,6 +49,19 @@ export function clientFrom(lead, info, settings) {
       avoid: info.avoid, signoff: info.signoff, facts: info.facts, faqs: info.faqs,
     },
   };
+}
+
+// ---------- profiles the owner listed (they can change them from their private link) ----------
+
+const norm = (s) => String(s || "").toLowerCase().replace(/https?:\/\//g, "").replace(/[^a-z0-9/.]+/g, " ").trim();
+
+// True when a Google location is one of the profiles the owner listed at signup or on their link.
+// Auto replies are only allowed there; consent covers the listed profiles only.
+export function profileCovered(profiles, location = {}) {
+  const title = norm(location.title);
+  const maps = norm(location.maps_uri);
+  const entries = String(profiles || "").split(/[\n,;]+/).map(norm).filter((e) => e.length >= 3);
+  return entries.some((e) => (title && (title.includes(e) || e.includes(title))) || (maps && (maps.includes(e) || e.includes(maps))));
 }
 
 // ---------- sensitive reviews: always held for the owner ----------

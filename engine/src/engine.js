@@ -15,7 +15,7 @@ import { googleClient, isDryRun } from "./google.js";
 import { queueEmail } from "./mailer.js";
 import { draftReply, estCost } from "./drafter.js";
 import {
-  clientFrom, decideRoute, checkReply, healthcareReply, pickHealthcareTemplate,
+  clientFrom, decideRoute, profileCovered, checkReply, healthcareReply, pickHealthcareTemplate,
 } from "./policy.js";
 import { approvalEmail, postedNoticeEmail } from "./pages.js";
 
@@ -120,13 +120,29 @@ async function spentToday(env) {
 }
 
 async function handleNew(env, g, s, stats) {
-  const rows = await env.DB.prepare("SELECT * FROM reviews WHERE status = 'new' ORDER BY id LIMIT ?").bind(s.reviewsPerTick).all();
+  // Read more rows than we handle, so reviews of paused clients don't block everyone else.
+  const rows = await env.DB.prepare(
+    `SELECT r.*, l.title AS location_title, l.maps_uri AS location_maps_uri FROM reviews r
+       JOIN gbp_locations l ON l.id = r.location_id WHERE r.status = 'new' ORDER BY r.id LIMIT ?`
+  ).bind(s.reviewsPerTick * 10).all();
+  let handled = 0;
   for (const review of rows.results) {
+    if (handled >= s.reviewsPerTick) break;
+    // Client settings (pause, cancel, reply mode, profiles) are read fresh for every review.
     const client = await loadClient(env, review.lead_id);
+    if (client && client.canceled) {
+      await env.DB.prepare("UPDATE reviews SET status = 'skipped', route_reason = 'canceled' WHERE id = ?").bind(review.id).run();
+      continue;
+    }
     if (!client || client.paused) { stats.waiting++; continue; }
+    handled++;
     // A review row stored as healthcare stays healthcare, even if the client flag changed since.
     if (review.healthcare === 1) client.healthcare = true;
     let { route, reason, source } = decideRoute(client, review, { healthcareAutoAllowed: s.healthcareAutoAllowed });
+    // Auto-reply consent covers only the profiles the owner listed (they can edit them on their link).
+    if (route === "auto" && !profileCovered(client.profiles, { title: review.location_title, maps_uri: review.location_maps_uri })) {
+      route = "approve"; reason = "profile_not_listed";
+    }
 
     if (route === "none") {
       await env.DB.prepare("UPDATE reviews SET status = 'not_in_plan', route = ?, route_reason = ? WHERE id = ?")
@@ -216,6 +232,16 @@ export async function postOne(env, g, reviewId) {
   const r = await env.DB.prepare(
     `SELECT r.*, l.google_account, l.google_location FROM reviews r JOIN gbp_locations l ON l.id = r.location_id WHERE r.id = ?`
   ).bind(reviewId).first();
+  // Canceled: never post. Paused: hold the approved reply until they resume.
+  const client = await loadClient(env, r.lead_id);
+  if (!client || client.canceled) {
+    await env.DB.prepare("UPDATE reviews SET status = 'skipped', route_reason = 'canceled' WHERE id = ?").bind(reviewId).run();
+    return false;
+  }
+  if (client.paused) {
+    await env.DB.prepare("UPDATE reviews SET status = 'approved', attempts = attempts - 1 WHERE id = ?").bind(reviewId).run();
+    return false;
+  }
   const problems = checkReply(r.final_text, { healthcare: r.healthcare === 1 });
   if (problems.length) {
     await env.DB.prepare("UPDATE reviews SET status = 'failed', post_error = ? WHERE id = ?").bind("check:" + problems.join(","), reviewId).run();

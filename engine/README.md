@@ -18,6 +18,9 @@ Cloudflare Worker `replyally-engine`. A cron run every 10 minutes finds new Goog
    | 1-3 stars | Claude drafts, owner approves |
    | 4-5 stars **with** `reply_mode='auto'`, `auto_reply_consent=1`, not revoked, `review_all=0` | Claude drafts, posted automatically |
    | 4-5 stars otherwise | Claude drafts, owner approves |
+| Location isn't one of the profiles the owner listed (`leads.profiles`, read fresh each run) | Owner approves (never auto) |
+| `reply_mode='paused'` or `reply_settings.paused` | Nothing happens; approved replies wait until resumed |
+| `leads.status='canceled'` / `canceled_at` (PR #8) | Not polled; queued reviews skipped; approve links refuse |
 
    An auto reply goes to the owner instead when Claude flags it, or when it fails the reply checks: at least 2 full sentences (a short Claude draft is retried once), no links, emails, prices, percentages, discounts, coupons, offers or rewards, and for healthcare no wording that suggests a patient.
 4. **Approval email.** The email holds a private link, `/r/<token>`, valid for 14 days (only a SHA-256 hash of the token is stored). Opening the page changes nothing. The owner clicks Approve (with optional edits) or Skip, and an approved reply is posted right away. Healthcare owners choose between fixed replies and can't type free text.

@@ -14,6 +14,7 @@ const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 const REASON_TEXT = {
   low_star: "it's a 1 to 3 star review",
   review_first: "you asked to approve every reply first",
+  profile_not_listed: "this profile isn't one of the profiles you listed for automatic replies",
   healthcare: "healthcare practices approve every reply",
   claude_flag: "the review may need your judgment",
   "sensitive:legal": "it mentions legal action",
@@ -138,9 +139,9 @@ export function renderApproval(review, { token, healthcare, problems = [], text 
 export function renderDone(review) {
   const msg = {
     posted: "This reply has been posted on Google.",
-    approved: "Approved. We're posting it to Google now.",
+    approved: review.paused ? "Approved. Your replies are paused, so we'll post it when you resume." : "Approved. We're posting it to Google now.",
     posting: "Approved. We're posting it to Google now.",
-    skipped: "Skipped. We won't reply to this review.",
+    skipped: review.route_reason === "canceled" ? "Your Reply Ally account is canceled, so this reply wasn't posted." : "Skipped. We won't reply to this review.",
     expired: "This link has expired. Reply on Google directly, or email hello@replyally.net.",
     failed: "Approved, but posting failed. We'll look into it and let you know.",
   }[review.status] || "This review is no longer waiting for approval.";

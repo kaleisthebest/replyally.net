@@ -22,7 +22,8 @@ function setup() {
   add("INSERT INTO reply_settings (lead_id, office_phone) VALUES (?, '(718) 555-0100')", vita);
   for (const id of [auto, vita, starter]) {
     add(`INSERT INTO gbp_locations (lead_id, google_account, google_location, title, status, is_mock)
-         VALUES (?, 'accounts/mock', ?, ?, 'active', 1)`, id, "locations/mock-" + id, "Loc " + id);
+         VALUES (?, 'accounts/mock', ?, ?, 'active', 1)`, id, "locations/mock-" + id,
+        { [auto]: "Joe Plumbing", [vita]: "Vitastat Medical", [starter]: "Sue Bakery" }[id]);
   }
   return { DB, auto, vita, starter };
 }
@@ -201,4 +202,43 @@ test("a one-line Claude draft is retried, and held for the owner if still short"
   assert.equal(r1.route_reason, "check:too_short");
   assert.equal(calls, 8); // 4 reviews, each drafted twice
   assert.equal(DB.prepare("SELECT COUNT(*) n FROM reviews WHERE status = 'posted'").first().n, 0);
+});
+
+test("paused and canceled clients are skipped; profiles are read fresh each run", async () => {
+  const { DB, auto, vita, starter } = setup();
+  // PR #8 columns (not on main yet): add them here the way its migration will.
+  DB.raw.exec("ALTER TABLE leads ADD COLUMN canceled_at TEXT");
+  DB.prepare("UPDATE gbp_locations SET status = 'paused' WHERE lead_id = ?").bind(starter).run();
+  DB.prepare("UPDATE leads SET reply_mode = 'paused' WHERE id = ?").bind(auto).run();
+  DB.prepare("UPDATE leads SET status = 'canceled', canceled_at = datetime('now') WHERE id = ?").bind(vita).run();
+  const env = { DB, GOOGLE_MODE: "mock", DRY_RUN: "true", REVIEWS_PER_TICK: "50", CLAUDE_MODE: "mock" };
+  const google = new MockGoogle(env);
+  await runOnce(env, { google });
+  // Nothing fetched for either: paused and canceled clients are not polled.
+  assert.equal(DB.prepare("SELECT COUNT(*) n FROM reviews").first().n, 0);
+  assert.equal(DB.prepare("SELECT COUNT(*) n FROM outbox").first().n, 0);
+
+  // Resume auto, but the owner removed this profile from their list: no auto-posting there.
+  DB.prepare("UPDATE leads SET reply_mode = 'auto', profiles = 'Some Other Shop' WHERE id = ?").bind(auto).run();
+  await runOnce(env, { google });
+  const r1 = DB.prepare("SELECT * FROM reviews WHERE lead_id = ? AND google_review_id = 'mock-r1'").bind(auto).first();
+  assert.equal(r1.status, "awaiting_approval");
+  assert.equal(r1.route_reason, "profile_not_listed");
+  assert.equal(google.posted.length, 0);
+
+  // Profile added back: the next new review auto-posts.
+  DB.prepare("UPDATE leads SET profiles = 'Joe Plumbing, Queens' WHERE id = ?").bind(auto).run();
+  DB.prepare("DELETE FROM reviews WHERE google_review_id = 'mock-r2'").run();
+  DB.prepare("UPDATE gbp_locations SET last_polled_at = NULL").run();
+  await runOnce(env, { google });
+  assert.equal(DB.prepare("SELECT status FROM reviews WHERE lead_id = ? AND google_review_id = 'mock-r2'").bind(auto).first().status, "posted");
+
+  // Owner cancels: a waiting approval can't be approved, and queued new reviews are skipped.
+  const link = DB.prepare("SELECT body_text FROM outbox WHERE lead_id = ? AND kind = 'approval'").bind(auto).first()
+    .body_text.match(/(\/r\/[0-9a-f]{48})/)[1];
+  DB.prepare("UPDATE leads SET status = 'canceled', canceled_at = datetime('now') WHERE id = ?").bind(auto).run();
+  const res = await worker.fetch(new Request("https://engine.test" + link, { method: "POST",
+    body: new URLSearchParams({ action: "approve", text: "Thank you so much for the review. We hope to see you again soon." }) }), env);
+  assert.match(await res.text(), /account is canceled/);
+  assert.equal(google.posted.length, 1);
 });
