@@ -13,6 +13,13 @@ const AUTO_REPLY_CONSENT_TEXT =
 // Business Associate Agreement accepted at signup by healthcare practices (site/baa.html; frozen copy
 // at /baa-v1-2026-11-30). If the agreement changes, publish a new frozen copy and bump this version.
 const BAA_VERSION = "baa-v1-2026-11-30";
+// Optional signup box (site/index.html, #s-apiref): OK to name the customer's profile in our
+// Google Business Profile API access application. Same rule: new wording, new version.
+const API_REF_VERSION = "api-ref-v1-2026-11-30";
+const API_REF_TEXT =
+  "Optional: Reply Ally may name our Google Business Profile in its application to Google for Business Profile API " +
+  "access, as a business that uses Reply Ally. Google uses this only to check that Reply Ally manages real, established " +
+  "profiles. We can withdraw this at any time by emailing hello@replyally.net.";
 const PLANS = new Set(["Starter", "Pro", "Premium"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -55,6 +62,7 @@ async function saveLead(request, env, kind) {
     profiles: clean(data.profiles, MAX.profiles),
     autoReply: data.auto_reply_consent === "on" || data.auto_reply_consent === true,
     healthcare: data.healthcare === "on" || data.healthcare === true,
+    apiRef: data.api_reference_consent === "on" || data.api_reference_consent === true,
     baaAgree: data.baa_agree === "on" || data.baa_agree === true,
     signerName: clean(data.baa_signer_name, 120),
     signerTitle: clean(data.baa_signer_title, 120),
@@ -74,14 +82,17 @@ async function saveLead(request, env, kind) {
   // Healthcare practices always approve every reply first, whatever the auto-reply box says.
   const consented = isSignup && lead.autoReply && !healthcare;
   const ua = clean(request.headers.get("user-agent") || "", 300);
+  const apiRef = isSignup && lead.apiRef;
   // Private link token for the optional business info page; signups only.
   const infoToken = isSignup ? newToken() : null;
   await env.DB.prepare(
     "INSERT INTO leads (kind, business, category, area, email, plan, newsletter, ip_country, " +
       "profiles, reply_mode, auto_reply_consent, consent_version, consent_text, consent_at, consent_user_agent, info_token, " +
-      "is_healthcare, baa_version, baa_accepted_at, baa_signer_name, baa_signer_title, baa_user_agent) " +
+      "is_healthcare, baa_version, baa_accepted_at, baa_signer_name, baa_signer_title, baa_user_agent, " +
+      "api_ref_consent, api_ref_version, api_ref_text, api_ref_at) " +
       "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " + (consented ? "datetime('now')" : "NULL") + ", ?, ?, ?, ?, " +
-      (healthcare ? "datetime('now')" : "NULL") + ", ?, ?, ?)"
+      (healthcare ? "datetime('now')" : "NULL") + ", ?, ?, ?, ?, ?, ?, " +
+      (apiRef ? "datetime('now')" : "NULL") + ")"
   )
     .bind(kind, lead.business, lead.category || null, lead.area, lead.email, lead.plan, lead.newsletter,
           request.cf && request.cf.country ? String(request.cf.country) : null,
@@ -96,7 +107,10 @@ async function saveLead(request, env, kind) {
           healthcare ? BAA_VERSION : null,
           healthcare ? lead.signerName : null,
           healthcare ? lead.signerTitle : null,
-          healthcare ? ua : null)
+          healthcare ? ua : null,
+          apiRef ? 1 : 0,
+          apiRef ? API_REF_VERSION : null,
+          apiRef ? API_REF_TEXT : null)
     .run();
   return json(200, infoToken ? { ok: true, info_token: infoToken } : { ok: true });
 }
