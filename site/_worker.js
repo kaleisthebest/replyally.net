@@ -10,6 +10,9 @@ const AUTO_REPLY_CONSENT_TEXT =
   "reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told " +
   "about every reply within 48 hours. I can switch to approve-first or stop at any time by emailing hello@replyally.net " +
   "or by removing Reply Ally as a Manager of my profile.";
+// Business Associate Agreement accepted at signup by healthcare practices (site/baa.html; frozen copy
+// at /baa-v1-2026-11-30). If the agreement changes, publish a new frozen copy and bump this version.
+const BAA_VERSION = "baa-v1-2026-11-30";
 const PLANS = new Set(["Starter", "Pro", "Premium"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -51,21 +54,34 @@ async function saveLead(request, env, kind) {
     newsletter: data.newsletter === "on" || data.newsletter === true ? 1 : 0,
     profiles: clean(data.profiles, MAX.profiles),
     autoReply: data.auto_reply_consent === "on" || data.auto_reply_consent === true,
+    healthcare: data.healthcare === "on" || data.healthcare === true,
+    baaAgree: data.baa_agree === "on" || data.baa_agree === true,
+    signerName: clean(data.baa_signer_name, 120),
+    signerTitle: clean(data.baa_signer_title, 120),
   };
   if (!lead.business || !lead.area || !EMAIL_RE.test(lead.email)) return json(422, { error: "missing_fields" });
   if (kind === "report" && !lead.category) return json(422, { error: "missing_fields" });
   if (kind === "signup" && !lead.profiles) return json(422, { error: "missing_fields" });
+  // Healthcare practices must accept the BAA (with signer name and title) before checkout.
+  if (kind === "signup" && lead.healthcare && (!lead.baaAgree || !lead.signerName || !lead.signerTitle)) {
+    return json(422, { error: "baa_required" });
+  }
 
   // Consent record: only signups carry one. reply_mode is "auto" only when the person ticked the
   // separate opt-in box; otherwise every reply goes to them for approval first.
   const isSignup = kind === "signup";
-  const consented = isSignup && lead.autoReply;
+  const healthcare = isSignup && lead.healthcare;
+  // Healthcare practices always approve every reply first, whatever the auto-reply box says.
+  const consented = isSignup && lead.autoReply && !healthcare;
+  const ua = clean(request.headers.get("user-agent") || "", 300);
   // Private link token for the optional business info page; signups only.
   const infoToken = isSignup ? newToken() : null;
   await env.DB.prepare(
     "INSERT INTO leads (kind, business, category, area, email, plan, newsletter, ip_country, " +
-      "profiles, reply_mode, auto_reply_consent, consent_version, consent_text, consent_at, consent_user_agent, info_token) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " + (consented ? "datetime('now')" : "NULL") + ", ?, ?)"
+      "profiles, reply_mode, auto_reply_consent, consent_version, consent_text, consent_at, consent_user_agent, info_token, " +
+      "is_healthcare, baa_version, baa_accepted_at, baa_signer_name, baa_signer_title, baa_user_agent) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " + (consented ? "datetime('now')" : "NULL") + ", ?, ?, ?, ?, " +
+      (healthcare ? "datetime('now')" : "NULL") + ", ?, ?, ?)"
   )
     .bind(kind, lead.business, lead.category || null, lead.area, lead.email, lead.plan, lead.newsletter,
           request.cf && request.cf.country ? String(request.cf.country) : null,
@@ -74,8 +90,13 @@ async function saveLead(request, env, kind) {
           consented ? 1 : 0,
           consented ? AUTO_REPLY_CONSENT_VERSION : null,
           consented ? AUTO_REPLY_CONSENT_TEXT : null,
-          consented ? clean(request.headers.get("user-agent") || "", 300) : null,
-          infoToken)
+          consented ? ua : null,
+          infoToken,
+          healthcare ? 1 : 0,
+          healthcare ? BAA_VERSION : null,
+          healthcare ? lead.signerName : null,
+          healthcare ? lead.signerTitle : null,
+          healthcare ? ua : null)
     .run();
   return json(200, infoToken ? { ok: true, info_token: infoToken } : { ok: true });
 }
