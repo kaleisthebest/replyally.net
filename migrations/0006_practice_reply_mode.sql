@@ -24,4 +24,4 @@ UPDATE leads SET practice_type = 'healthcare', review_all = 1 WHERE is_healthcar
 ALTER TABLE leads ADD COLUMN checkout_confirmed_at TEXT;
 ALTER TABLE leads ADD COLUMN checkout_plan TEXT;            -- plan named on the Stripe return
 -- Signups that already got a welcome email count as confirmed.
-UPDATE leads SET checkout_confirmed_at = welcome_sent_at WHERE kind = 'signup' AND welcome_sent_at IS NOT NULL;
+UPDATE leads SET checkout_confirmed_at = welcome_sent_at WHERE kind = 'signup' AND welcome_sent_at GLOB '2[0-9][0-9][0-9]-*';
