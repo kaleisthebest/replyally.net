@@ -169,6 +169,7 @@ dialog#signup::backdrop { background: rgb(6 22 27 / 0.55); }
 dialog#signup form { border: 0; border-radius: 0; }
 dialog#signup .dlg-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 dialog#signup .close { background: none; border: 0; font-size: 1.6rem; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 4px; }
+[hidden] { display: none !important; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 /* The paste-your-own demo needs a server endpoint; hidden until it exists. */
 .chip[data-review="custom"] { display: none; }
@@ -397,26 +398,40 @@ dialog#signup .close { background: none; border: 0; font-size: 1.6rem; line-heig
       <label for="s-area">Neighborhood or town<input id="s-area" name="area" required maxlength="200" placeholder="Astoria, Queens"></label>
       <label for="s-email">Email<input id="s-email" name="email" type="email" required autocomplete="email" maxlength="254"></label>
       <label for="s-profiles">Google Business Profile(s) this covers<textarea id="s-profiles" name="profiles" required rows="2" maxlength="600" placeholder="Name and address as shown on Google, one per line"></textarea></label>
+      <fieldset class="auto-consent" id="plan-fieldset" hidden>
+        <legend>Choose your plan</legend>
+        <label class="consent" for="s-plan-starter"><input id="s-plan-starter" type="radio" name="plan_choice" value="Starter"> <span><strong>Starter, $10/mo.</strong> Replies to your 4 and 5 star Google reviews.</span></label>
+        <label class="consent" for="s-plan-pro"><input id="s-plan-pro" type="radio" name="plan_choice" value="Pro"> <span><strong>Pro, $39/mo.</strong> Replies to every Google review, including 1 to 3 stars.</span></label>
+        <label class="consent" for="s-plan-premium"><input id="s-plan-premium" type="radio" name="plan_choice" value="Premium"> <span><strong>Premium, $45/mo.</strong> Everything in Pro, plus Yelp reply drafts and a monthly check of whether Claude names you.</span></label>
+        <p class="consent-note">Prices are per location. Every plan starts with the same 14-day free trial, no card needed. <a href="#pricing" id="see-plans">Compare plans</a></p>
+      </fieldset>
       <fieldset class="auto-consent">
-        <legend>Healthcare practices</legend>
+        <legend>Medical, dental and legal practices</legend>
         <label class="consent" for="s-health"><input id="s-health" name="healthcare" type="checkbox"> <span>This is a healthcare practice that sees patients (for example medical, dental, therapy or mental health).</span></label>
+        <label class="consent" for="s-legal"><input id="s-legal" name="legal" type="checkbox"> <span>This is a law firm or legal practice.</span></label>
         <div id="baa-block" hidden>
-          <p class="consent-note">HIPAA requires a Business Associate Agreement between your practice and Reply Ally. Please read it before you continue: <a href="/baa" target="_blank" rel="noopener">Business Associate Agreement</a>. Your welcome email will include a copy of the agreement with your acceptance details. Healthcare practices approve every reply before it's posted, and replies never confirm that a reviewer is a patient or mention any health details.</p>
+          <p class="consent-note">HIPAA requires a Business Associate Agreement between your practice and Reply Ally. Please read it before you continue: <a href="/baa" target="_blank" rel="noopener">Business Associate Agreement</a>. Your welcome email will include a copy of the agreement with your acceptance details. Replies to healthcare practices' reviews are warm, generic replies of 2 to 3 sentences, and never confirm that a reviewer is a patient or mention any health details.</p>
           <label for="s-signer">Your full name<input id="s-signer" name="baa_signer_name" maxlength="120" autocomplete="name"></label>
           <label for="s-title">Your title<input id="s-title" name="baa_signer_title" maxlength="120" placeholder="Owner, practice manager"></label>
-          <label class="consent" for="s-baa"><input id="s-baa" name="baa_agree" type="checkbox"> <span>I have read and agree to the Reply Ally Business Associate Agreement (version baa-v1-2026-11-30) on behalf of the practice named above, and I'm authorized to sign it for the practice.</span></label>
+          <label class="consent" for="s-baa"><input id="s-baa" name="baa_agree" type="checkbox"> <span>I have read and agree to the Reply Ally Business Associate Agreement (version baa-v2-2026-11-30) on behalf of the practice named above, and I'm authorized to sign it for the practice.</span></label>
+        </div>
+        <div id="practice-mode" hidden>
+          <p class="consent-note" style="color:var(--ink);font-weight:600">How should replies be posted? Please pick one.</p>
+          <label class="consent" for="s-mode-review"><input id="s-mode-review" type="radio" name="practice_mode" value="review"> <span><strong>Let me review every reply first,</strong> including 4 and 5 star reviews. Nothing is posted until I approve it.</span></label>
+          <label class="consent" for="s-mode-auto"><input id="s-mode-auto" type="radio" name="practice_mode" value="auto"> <span><strong>Yes, post replies automatically.</strong> I authorize Reply Ally to write and publish replies to 4 and 5 star Google reviews on the profile(s) listed above, in my business's name, without asking me to approve each one. Replies to 1 to 3 star reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told about every reply within 48 hours. I can switch to approve-first or stop at any time by emailing hello@replyally.net or by removing Reply Ally as a Manager of my profile.</span></label>
+          <p class="consent-note">You can switch anytime from the private link in your welcome email.</p>
         </div>
       </fieldset>
       <fieldset class="auto-consent" id="auto-fieldset">
         <legend>Automatic replies</legend>
         <label class="consent" for="s-auto"><input id="s-auto" name="auto_reply_consent" type="checkbox"> <span><strong>Yes, post replies automatically.</strong> I authorize Reply Ally to write and publish replies to 4 and 5 star Google reviews on the profile(s) listed above, in my business's name, without asking me to approve each one. Replies to 1 to 3 star reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told about every reply within 48 hours. I can switch to approve-first or stop at any time by emailing hello@replyally.net or by removing Reply Ally as a Manager of my profile.</span></label>
-        <p class="consent-note">Leave this unchecked and we'll email you every reply to approve before anything is posted. You can change this later.</p>
+        <p class="consent-note">Leave this unchecked and we'll email you every reply to approve before anything is posted. You can change this later from the private link in your welcome email.</p>
       </fieldset>
       <label class="consent" for="s-apiref"><input id="s-apiref" name="api_reference_consent" type="checkbox"> <span>Optional: Reply Ally may name our Google Business Profile in its application to Google for Business Profile API access, as a business that uses Reply Ally. Google uses this only to check that Reply Ally manages real, established profiles. We can withdraw this at any time by emailing hello@replyally.net.</span></label>
       <input type="hidden" name="plan" id="s-plan" value="Pro">
       <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
       <button class="btn" type="submit">Continue to start my trial</button>
-      <p style="color:var(--muted);font-size:0.85rem;margin:8px 0 0">By starting a trial you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. Automatic posting only happens if you tick the box above.</p>
+      <p style="color:var(--muted);font-size:0.85rem;margin:8px 0 0">By starting a trial you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. Automatic posting only happens if you choose it above.</p>
       <p id="signup-status" role="status" style="font-size:0.92rem"></p>
     </form>
   </dialog>
@@ -586,42 +601,62 @@ dialog#signup .close { background: none; border: 0; font-size: 1.6rem; line-heig
   var dlg = document.getElementById('signup');
   var sForm = document.getElementById('signup-form');
   var sStatus = document.getElementById('signup-status');
+  var planFieldset = document.getElementById('plan-fieldset');
+  var planRadios = Array.prototype.slice.call(document.querySelectorAll('input[name=plan_choice]'));
+  // A plan button opens the form for that plan. The top "Start trial" link has no plan, so the owner picks one.
   function openSignup(plan) {
-    plan = plan || 'Pro';
-    document.getElementById('s-plan').value = plan;
-    document.getElementById('su-plan').textContent = plan + ' plan';
+    var chosen = plan === 'Starter' || plan === 'Pro' || plan === 'Premium';
+    planFieldset.hidden = chosen;
+    planRadios.forEach(function (r) { r.required = !chosen; r.checked = false; });
+    document.getElementById('s-plan').value = chosen ? plan : '';
+    document.getElementById('su-plan').textContent = chosen ? plan + ' plan' : '14-day free trial';
     sStatus.textContent = '';
     sForm.querySelector('button[type=submit]').style.display = '';
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
+  planRadios.forEach(function (r) {
+    r.addEventListener('change', function () {
+      document.getElementById('s-plan').value = r.value;
+      document.getElementById('su-plan').textContent = r.value + ' plan';
+    });
+  });
+  document.getElementById('see-plans').addEventListener('click', function () { dlg.close(); });
   document.querySelectorAll('.start-trial').forEach(function (b) {
     b.addEventListener('click', function () { openSignup(b.dataset.plan); });
   });
   document.querySelectorAll('a[href="#pricing"]').forEach(function (a) {
-    if (/trial/i.test(a.textContent)) a.addEventListener('click', function (e) { e.preventDefault(); openSignup('Pro'); });
+    if (/trial/i.test(a.textContent)) a.addEventListener('click', function (e) { e.preventDefault(); openSignup(null); });
   });
   document.getElementById('su-close').addEventListener('click', function () { dlg.close(); });
-  // Healthcare practices: show the BAA step, require it, and turn off automatic posting.
+  // Medical, dental and legal practices pick review-first or automatic (no default). Healthcare practices
+  // also accept the BAA. Everyone else uses the separate "Automatic replies" opt-in box.
   var sHealth = document.getElementById('s-health');
+  var sLegal = document.getElementById('s-legal');
   var sAuto = document.getElementById('s-auto');
   var baaBlock = document.getElementById('baa-block');
+  var modeBlock = document.getElementById('practice-mode');
+  var modeRadios = Array.prototype.slice.call(document.querySelectorAll('input[name=practice_mode]'));
   var baaFields = ['s-signer', 's-title', 's-baa'].map(function (id) { return document.getElementById(id); });
   function syncHealth() {
-    var on = sHealth.checked;
-    baaBlock.hidden = !on;
-    baaFields.forEach(function (el) { el.required = on; });
-    if (on) sAuto.checked = false;
-    sAuto.disabled = on;
-    document.getElementById('auto-fieldset').style.opacity = on ? '0.5' : '';
+    var health = sHealth.checked, practice = sHealth.checked || sLegal.checked;
+    baaBlock.hidden = !health;
+    baaFields.forEach(function (el) { el.required = health; });
+    modeBlock.hidden = !practice;
+    modeRadios.forEach(function (r) { r.required = practice; if (!practice) r.checked = false; });
+    if (practice) sAuto.checked = false;
+    document.getElementById('auto-fieldset').hidden = practice;
   }
   sHealth.addEventListener('change', syncHealth);
+  sLegal.addEventListener('change', syncHealth);
   syncHealth();
   sForm.addEventListener('submit', function (e) {
     e.preventDefault();
     if (!sForm.checkValidity()) {
-      sStatus.textContent = sHealth.checked
-        ? 'Please fill in every field, including your name and title, and agree to the Business Associate Agreement.'
-        : 'Please fill in your business name, town, a valid email and the profile(s) we should cover.';
+      var msg = 'Please fill in your business name, town, a valid email and the profile(s) we should cover.';
+      if (!planFieldset.hidden && !document.getElementById('s-plan').value) msg = 'Please choose a plan.';
+      else if (sHealth.checked) msg = 'Please fill in every field, including your name and title, agree to the Business Associate Agreement, and choose how replies are posted.';
+      else if (sLegal.checked) msg = 'Please fill in every field and choose how replies are posted.';
+      sStatus.textContent = msg;
       sStatus.style.color = 'var(--warn)';
       return;
     }
