@@ -206,8 +206,6 @@ test("a one-line Claude draft is retried, and held for the owner if still short"
 
 test("paused and canceled clients are skipped; profiles are read fresh each run", async () => {
   const { DB, auto, vita, starter } = setup();
-  // PR #8 columns (not on main yet): add them here the way its migration will.
-  DB.raw.exec("ALTER TABLE leads ADD COLUMN canceled_at TEXT");
   DB.prepare("UPDATE gbp_locations SET status = 'paused' WHERE lead_id = ?").bind(starter).run();
   DB.prepare("UPDATE leads SET reply_mode = 'paused' WHERE id = ?").bind(auto).run();
   DB.prepare("UPDATE leads SET status = 'canceled', canceled_at = datetime('now') WHERE id = ?").bind(vita).run();

@@ -31,7 +31,7 @@ Business info from the private info page (`business_info`) feeds the Claude prom
 
 Optional "suggestions" in replies are **not built yet**.
 
-## Data model (`migrations/0008_reply_engine.sql`)
+## Data model (`migrations/0009_reply_engine.sql`)
 
 `gbp_locations` (Google location ↔ signup), `reply_settings` (office phone for healthcare templates, pause, notify email), `reviews` (one row per review: route, draft, final text, approval token hash, posted/notified/purged times, cost), `outbox` (every email), `engine_runs` (counts per run), `engine_tokens` (admin bearer token hashes).
 
@@ -63,7 +63,7 @@ Secrets (set them in the Cloudflare dashboard, never in chat or code): `ANTHROPI
 
 ## Going live, in order
 
-1. Run `migrations/0008_reply_engine.sql` on D1 `replyally-leads`, after PR #6's 0006 and 0007.
+1. Run `migrations/0009_reply_engine.sql` on D1 `replyally-leads`, after 0006-0008 (already live).
 2. Deploy from Actions: "Deploy review reply engine Worker" > Run workflow. It's still mock and dry run at this point.
 3. Paste `ANTHROPIC_API_KEY` as a Worker secret.
 4. After Google approves API access: set up OAuth for hello@ (business.manage + gmail.send), save the secrets, set `GOOGLE_MODE=live` (still `DRY_RUN=true`), check the synced locations, and match each one to its signup.

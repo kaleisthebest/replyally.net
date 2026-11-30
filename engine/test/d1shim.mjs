@@ -10,7 +10,7 @@ const BASE_LEADS = `CREATE TABLE leads (
 export function makeDB() {
   const db = new DatabaseSync(":memory:");
   db.exec(BASE_LEADS);
-  for (const f of ["0002_auto_reply_consent", "0003_business_info", "0004_baa_acceptance", "0005_api_reference_consent", "0008_reply_engine"]) {
+  for (const f of ["0002_auto_reply_consent", "0003_business_info", "0004_baa_acceptance", "0005_api_reference_consent", "0006_practice_reply_mode", "0008_account_self_service", "0009_reply_engine"]) {
     db.exec(readFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url), "utf8"));
   }
   const prepare = (sql) => {

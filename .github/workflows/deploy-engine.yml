@@ -1,6 +1,6 @@
 name: Deploy review reply engine Worker
 
-# Manual for now: run migrations/0008_reply_engine.sql on D1 first, then start this from the
+# Manual for now: run migrations/0009_reply_engine.sql on D1 first, then start this from the
 # Actions tab. Add a push trigger once the engine is live.
 on:
   workflow_dispatch:
