@@ -398,6 +398,16 @@ dialog#signup .close { background: none; border: 0; font-size: 1.6rem; line-heig
       <label for="s-email">Email<input id="s-email" name="email" type="email" required autocomplete="email" maxlength="254"></label>
       <label for="s-profiles">Google Business Profile(s) this covers<textarea id="s-profiles" name="profiles" required rows="2" maxlength="600" placeholder="Name and address as shown on Google, one per line"></textarea></label>
       <fieldset class="auto-consent">
+        <legend>Healthcare practices</legend>
+        <label class="consent" for="s-health"><input id="s-health" name="healthcare" type="checkbox"> <span>This is a healthcare practice that sees patients (for example medical, dental, therapy or mental health).</span></label>
+        <div id="baa-block" hidden>
+          <p class="consent-note">HIPAA requires a Business Associate Agreement between your practice and Reply Ally. Please read it before you continue: <a href="/baa" target="_blank" rel="noopener">Business Associate Agreement</a>. Your welcome email will include a copy of the agreement with your acceptance details. Healthcare practices approve every reply before it's posted, and replies never confirm that a reviewer is a patient or mention any health details.</p>
+          <label for="s-signer">Your full name<input id="s-signer" name="baa_signer_name" maxlength="120" autocomplete="name"></label>
+          <label for="s-title">Your title<input id="s-title" name="baa_signer_title" maxlength="120" placeholder="Owner, practice manager"></label>
+          <label class="consent" for="s-baa"><input id="s-baa" name="baa_agree" type="checkbox"> <span>I have read and agree to the Reply Ally Business Associate Agreement (version baa-v1-2026-11-30) on behalf of the practice named above, and I'm authorized to sign it for the practice.</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="auto-consent" id="auto-fieldset">
         <legend>Automatic replies</legend>
         <label class="consent" for="s-auto"><input id="s-auto" name="auto_reply_consent" type="checkbox"> <span><strong>Yes, post replies automatically.</strong> I authorize Reply Ally to write and publish replies to 4 and 5 star Google reviews on the profile(s) listed above, in my business's name, without asking me to approve each one. Replies to 1 to 3 star reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told about every reply within 48 hours. I can switch to approve-first or stop at any time by emailing hello@replyally.net or by removing Reply Ally as a Manager of my profile.</span></label>
         <p class="consent-note">Leave this unchecked and we'll email you every reply to approve before anything is posted. You can change this later.</p>
@@ -405,7 +415,7 @@ dialog#signup .close { background: none; border: 0; font-size: 1.6rem; line-heig
       <input type="hidden" name="plan" id="s-plan" value="Pro">
       <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
       <button class="btn" type="submit">Continue to start my trial</button>
-      <p style="color:var(--muted);font-size:0.85rem;margin:8px 0 0">By starting a trial you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>, Automatic posting only happens if you tick the box above.</p>
+      <p style="color:var(--muted);font-size:0.85rem;margin:8px 0 0">By starting a trial you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. Automatic posting only happens if you tick the box above.</p>
       <p id="signup-status" role="status" style="font-size:0.92rem"></p>
     </form>
   </dialog>
@@ -590,10 +600,27 @@ dialog#signup .close { background: none; border: 0; font-size: 1.6rem; line-heig
     if (/trial/i.test(a.textContent)) a.addEventListener('click', function (e) { e.preventDefault(); openSignup('Pro'); });
   });
   document.getElementById('su-close').addEventListener('click', function () { dlg.close(); });
+  // Healthcare practices: show the BAA step, require it, and turn off automatic posting.
+  var sHealth = document.getElementById('s-health');
+  var sAuto = document.getElementById('s-auto');
+  var baaBlock = document.getElementById('baa-block');
+  var baaFields = ['s-signer', 's-title', 's-baa'].map(function (id) { return document.getElementById(id); });
+  function syncHealth() {
+    var on = sHealth.checked;
+    baaBlock.hidden = !on;
+    baaFields.forEach(function (el) { el.required = on; });
+    if (on) sAuto.checked = false;
+    sAuto.disabled = on;
+    document.getElementById('auto-fieldset').style.opacity = on ? '0.5' : '';
+  }
+  sHealth.addEventListener('change', syncHealth);
+  syncHealth();
   sForm.addEventListener('submit', function (e) {
     e.preventDefault();
     if (!sForm.checkValidity()) {
-      sStatus.textContent = 'Please fill in your business name, town, a valid email and the profile(s) we should cover.';
+      sStatus.textContent = sHealth.checked
+        ? 'Please fill in every field, including your name and title, and agree to the Business Associate Agreement.'
+        : 'Please fill in your business name, town, a valid email and the profile(s) we should cover.';
       sStatus.style.color = 'var(--warn)';
       return;
     }
