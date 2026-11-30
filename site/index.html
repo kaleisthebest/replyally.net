@@ -603,6 +603,11 @@ dialog#signup .close { background: none; border: 0; font-size: 1.6rem; line-heig
     fetch('/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       .then(function (r) {
         if (!r.ok) throw new Error(r.status);
+        return r.json().catch(function () { return {}; });
+      })
+      .then(function (res) {
+        // Private link for the optional business info page on /welcome (Stripe returns there).
+        if (res && res.info_token) { try { localStorage.setItem('ra_info_token', res.info_token); } catch (e) {} }
         sStatus.textContent = 'Taking you to secure checkout\u2026';
         sStatus.style.color = 'var(--ok)';
         sForm.querySelector('button[type=submit]').style.display = 'none';

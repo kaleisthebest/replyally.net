@@ -16,6 +16,28 @@ h2 { font-size: 1.25rem; margin-top: 32px; }
 p, li { color: var(--muted); }
 a { color: var(--harbor); }
 .back { font-weight: 600; text-decoration: none; }
+:root { --surface: #ffffff; --warn-bg: #fff4e5; --warn-ink: #7a4100; --ok: #1d7a4f; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --surface: #10252b; --warn-bg: #3a2a12; --warn-ink: #ffd8a3; --ok: #6fd3a0; --bad: #ff8a80; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-top: 16px; }
+.card h2 { margin-top: 0; }
+form label { display: block; font-weight: 500; color: var(--ink); margin-top: 18px; }
+form .hint { display: block; font-weight: 400; font-size: 0.9rem; color: var(--muted); }
+input[type=text], textarea { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+textarea { min-height: 84px; resize: vertical; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; }
+.check input { margin-top: 6px; width: 18px; height: 18px; flex: none; }
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 0.95rem; }
+.notice strong { color: inherit; }
+.notice p { color: inherit; margin: 0; }
+.notice p + p { margin-top: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 22px; }
+.btn { background: var(--harbor); color: #fff; border: 0; border-radius: 10px; padding: 12px 20px; font: 600 1rem "Public Sans", system-ui, sans-serif; cursor: pointer; }
+@media (prefers-color-scheme: dark) { .btn { color: #06161b; } }
+.btn.secondary { background: transparent; color: var(--harbor); border: 1px solid var(--line); }
+.link-box { display: flex; gap: 8px; margin-top: 8px; }
+.link-box input { flex: 1; min-width: 0; margin-top: 0; font-size: 0.9rem; }
+#info-status { margin: 0; font-size: 0.95rem; }
+.hp { position: absolute; left: -9999px; }
 </style>
 </head>
 <body>
@@ -30,12 +52,111 @@ a { color: var(--harbor); }
 <li>You won't be charged during the trial. If you'd like to keep going after 14 days, Stripe will ask you to add a card. If you don't, your trial simply stops.</li>
 <li>Questions, or want to cancel? Just reply to any of our emails or write to <a href="mailto:hello@replyally.net">hello@replyally.net</a>.</li>
 </ul>
+
+<section class="card" id="about" hidden>
+  <h2>Optional: tell us about your business</h2>
+  <p>Answers here help us write replies that sound like you. Every question is optional, and you can skip this whole page. If you leave it empty, we'll learn your tone from the replies you've already written on Google.</p>
+  <p><strong>Your private link.</strong> Come back to this page anytime to change your answers. Keep the link to yourself, since anyone who has it can see and edit this page. Lost it? Email <a href="mailto:hello@replyally.net">hello@replyally.net</a> and we'll resend it.</p>
+  <div class="link-box"><input type="text" id="info-link" readonly aria-label="Your private link"><button class="btn secondary" type="button" id="copy-link">Copy</button></div>
+
+  <form id="info-form" novalidate>
+    <label class="check" for="i-health"><input type="checkbox" id="i-health" name="is_healthcare"> <span>This is a medical, dental, mental health or other healthcare practice</span></label>
+    <div class="notice" id="health-notice" hidden>
+      <p><strong>Please don't include any patient information or health details on this page.</strong> No patient names, conditions, treatments or appointments, and nothing about any reviewer.</p>
+      <p>To protect patient privacy, healthcare practices get short, fixed, generic replies that never confirm someone is a patient or mention care. We only use your practice name, contact name and sign-off from this page.</p>
+    </div>
+
+    <label for="i-owner">Owner or contact name<span class="hint">How you'd like to be named in replies, e.g. "Mike" or "Dr. Lee". Leave empty to sign as the business.</span><input type="text" id="i-owner" name="owner_name" maxlength="120" autocomplete="name"></label>
+    <label for="i-desc">What your business does<span class="hint">Your main services and what you're known for.</span><textarea id="i-desc" name="description" maxlength="1500"></textarea></label>
+    <label for="i-tone">Tone<span class="hint">e.g. warm and casual, short and professional, family-run and friendly.</span><textarea id="i-tone" name="tone" maxlength="600"></textarea></label>
+    <label for="i-mention">Things we can mention<span class="hint">e.g. "we're family-owned since 1998", "we offer free estimates".</span><textarea id="i-mention" name="mention" maxlength="1000"></textarea></label>
+    <label for="i-avoid">Things to avoid<span class="hint">Words, topics or promises you never want in a reply.</span><textarea id="i-avoid" name="avoid" maxlength="1000"></textarea></label>
+    <label for="i-signoff">Sign-off<span class="hint">e.g. "Thanks, Mike and the Acme Roofing team".</span><input type="text" id="i-signoff" name="signoff" maxlength="200"></label>
+    <label for="i-facts">Hours, location and other facts we may use<span class="hint">Only what you're happy to see in a public reply, e.g. "open Saturdays 9 to 2", "free parking behind the shop".</span><textarea id="i-facts" name="facts" maxlength="1000"></textarea></label>
+    <label for="i-faqs">Common customer questions<span class="hint">Questions people often ask, with the answer you'd give.</span><textarea id="i-faqs" name="faqs" maxlength="1500"></textarea></label>
+    <p class="notice" id="general-notice">Replies are public, so please don't include anyone's personal information, like customer names or phone numbers.</p>
+
+    <div class="row">
+      <button class="btn" type="submit">Save my answers</button>
+      <a href="/" id="skip">Skip for now</a>
+    </div>
+    <p id="info-status" role="status"></p>
+  </form>
+</section>
+<p id="no-link" hidden>Want to tell us how you like to sound? Your welcome email has a private link to an optional page about your business. You can also just reply to that email.</p>
 </main>
 <script>
 (function () {
   var plan = new URLSearchParams(location.search).get('plan');
   if (['Starter', 'Pro', 'Premium'].indexOf(plan) > -1)
     document.getElementById('plan-line').textContent = 'Thanks for starting your 14-day Reply Ally ' + plan + ' trial.';
+
+  // Optional business info page. The private token comes from the link (?t=) or,
+  // right after signup, from this browser (saved by the signup form before checkout).
+  var params = new URLSearchParams(location.search);
+  var token = (params.get('t') || '').trim().toLowerCase();
+  try {
+    if (/^[0-9a-f]{32}$/.test(token)) localStorage.setItem('ra_info_token', token);
+    else token = localStorage.getItem('ra_info_token') || '';
+  } catch (e) {}
+  var section = document.getElementById('about');
+  var form = document.getElementById('info-form');
+  var status = document.getElementById('info-status');
+  var health = document.getElementById('i-health');
+  var healthNotice = document.getElementById('health-notice');
+  function showNoLink() { document.getElementById('no-link').hidden = false; }
+  if (!/^[0-9a-f]{32}$/.test(token)) { showNoLink(); return; }
+
+  var link = location.origin + '/welcome?t=' + token + '#about';
+  document.getElementById('info-link').value = link;
+  document.getElementById('copy-link').addEventListener('click', function () {
+    var box = document.getElementById('info-link');
+    box.select();
+    var done = function () { document.getElementById('copy-link').textContent = 'Copied'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { document.execCommand('copy'); done(); });
+    else { document.execCommand('copy'); done(); }
+  });
+  function syncHealth() { healthNotice.hidden = !health.checked; }
+  health.addEventListener('change', syncHealth);
+
+  fetch('/api/business-info?t=' + token)
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (res) {
+      section.hidden = false;
+      if (!plan && res.plan) document.getElementById('plan-line').textContent = 'Your Reply Ally ' + res.plan + ' trial' + (res.business ? ' for ' + res.business : '') + '.';
+      var info = res.info;
+      if (info) {
+        ['owner_name', 'description', 'tone', 'mention', 'avoid', 'signoff', 'facts', 'faqs'].forEach(function (k) {
+          if (info[k]) form.elements[k].value = info[k];
+        });
+        health.checked = !!info.is_healthcare;
+        status.textContent = 'Last saved ' + info.updated_at + ' UTC. Change anything and save again.';
+      }
+      syncHealth();
+      if (location.hash === '#about') section.scrollIntoView();
+    })
+    .catch(function () {
+      try { localStorage.removeItem('ra_info_token'); } catch (e) {}
+      showNoLink();
+    });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var data = Object.fromEntries(new FormData(form).entries());
+    data.t = token;
+    status.textContent = 'Saving\u2026';
+    status.style.color = 'var(--muted)';
+    fetch('/api/business-info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        status.textContent = 'Saved. Thanks! You can come back with your private link to change these anytime.';
+        status.style.color = 'var(--ok)';
+      })
+      .catch(function () {
+        status.textContent = 'Something went wrong, so this wasn\u2019t saved. Please try again, or email hello@replyally.net.';
+        status.style.color = 'var(--bad)';
+      });
+  });
 })();
 </script>
 </body>
