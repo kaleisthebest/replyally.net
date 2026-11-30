@@ -25,6 +25,7 @@ const API_REF_TEXT =
   "Optional: Reply Ally may name our Google Business Profile in its application to Google for Business Profile API " +
   "access, as a business that uses Reply Ally. Google uses this only to check that Reply Ally manages real, established " +
   "profiles. We can withdraw this at any time from our private account link.";
+const STRIPE_PORTAL_URL = "https://billing.stripe.com/p/login/7sY6oJ0FpfYe3PudrQ7bW00";
 const PLANS = new Set(["Starter", "Pro", "Premium"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -185,9 +186,9 @@ function accountView(lead, env) {
     api_ref: !!lead.api_ref_consent,
     canceled: lead.status === "canceled",
     canceled_at: lead.canceled_at || null,
-    // Stripe customer portal login link (Pages env var STRIPE_PORTAL_URL); empty until it's switched on.
+    // Stripe customer portal login link (public; activated 2026-11-30). A Pages env var STRIPE_PORTAL_URL overrides it.
     billing_url: (env && typeof env.STRIPE_PORTAL_URL === "string" && env.STRIPE_PORTAL_URL.startsWith("https://billing.stripe.com/"))
-      ? env.STRIPE_PORTAL_URL : "",
+      ? env.STRIPE_PORTAL_URL : STRIPE_PORTAL_URL,
   };
 }
 
