@@ -1,0 +1,29 @@
+name = "replyally-engine"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+# Keep variables and secrets set in the dashboard (ANTHROPIC_API_KEY, Google OAuth) across deploys.
+keep_vars = true
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "replyally-leads"
+database_id = "7d905140-5827-412a-9968-260a050d1584"
+
+[vars]
+# Safety switches. Leave these until Google approves API access and the user says go live.
+GOOGLE_MODE = "mock"     # mock | live
+DRY_RUN = "true"         # true = never post to Google, never send email
+MAIL_MODE = "none"       # none | gmail
+CLAUDE_MODE = "live"     # live | mock
+HEALTHCARE_AUTO_ALLOWED = "false"  # false = every healthcare reply is approve-first
+CLAUDE_MODEL = "claude-opus-5-5"
+DAILY_CAP_USD = "5"
+POLL_MINUTES = "60"
+REVIEWS_PER_TICK = "10"
+APPROVAL_DAYS = "14"
+NOTIFY_AFTER_HOURS = "12"
+RETENTION_DAYS = "30"
