@@ -12,6 +12,14 @@ const AUTO_REPLY_CONSENT_TEXT =
   "or by removing Reply Ally as a Manager of my profile.";
 const PLANS = new Set(["Starter", "Pro", "Premium"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TOKEN_RE = /^[0-9a-f]{32}$/;
+// Optional business info page (site/welcome.html). Field name -> max length.
+const INFO_FIELDS = { owner_name: 120, description: 1500, tone: 600, mention: 1000, avoid: 1000, signoff: 200, facts: 1000, faqs: 1500 };
+
+function newToken() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
@@ -52,10 +60,12 @@ async function saveLead(request, env, kind) {
   // separate opt-in box; otherwise every reply goes to them for approval first.
   const isSignup = kind === "signup";
   const consented = isSignup && lead.autoReply;
+  // Private link token for the optional business info page; signups only.
+  const infoToken = isSignup ? newToken() : null;
   await env.DB.prepare(
     "INSERT INTO leads (kind, business, category, area, email, plan, newsletter, ip_country, " +
-      "profiles, reply_mode, auto_reply_consent, consent_version, consent_text, consent_at, consent_user_agent) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " + (consented ? "datetime('now')" : "NULL") + ", ?)"
+      "profiles, reply_mode, auto_reply_consent, consent_version, consent_text, consent_at, consent_user_agent, info_token) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " + (consented ? "datetime('now')" : "NULL") + ", ?, ?)"
   )
     .bind(kind, lead.business, lead.category || null, lead.area, lead.email, lead.plan, lead.newsletter,
           request.cf && request.cf.country ? String(request.cf.country) : null,
@@ -64,8 +74,52 @@ async function saveLead(request, env, kind) {
           consented ? 1 : 0,
           consented ? AUTO_REPLY_CONSENT_VERSION : null,
           consented ? AUTO_REPLY_CONSENT_TEXT : null,
-          consented ? clean(request.headers.get("user-agent") || "", 300) : null)
+          consented ? clean(request.headers.get("user-agent") || "", 300) : null,
+          infoToken)
     .run();
+  return json(200, infoToken ? { ok: true, info_token: infoToken } : { ok: true });
+}
+
+// GET /api/business-info?t=<token> returns saved answers; POST {t, ...fields} saves them.
+// The token is the only key: it is random, private to the signup, and never returns an email address.
+async function businessInfo(request, env) {
+  let data = {};
+  let token;
+  if (request.method === "GET") {
+    token = new URL(request.url).searchParams.get("t") || "";
+  } else if (request.method === "POST") {
+    try {
+      data = await request.json();
+    } catch {
+      return json(400, { error: "bad_json" });
+    }
+    token = typeof data.t === "string" ? data.t : "";
+  } else {
+    return json(405, { error: "method_not_allowed" });
+  }
+  token = token.trim().toLowerCase();
+  if (!TOKEN_RE.test(token)) return json(404, { error: "not_found" });
+
+  const lead = await env.DB.prepare("SELECT id, business, plan FROM leads WHERE info_token = ? AND kind = 'signup'")
+    .bind(token).first();
+  if (!lead) return json(404, { error: "not_found" });
+
+  if (request.method === "GET") {
+    const info = await env.DB.prepare(
+      "SELECT " + Object.keys(INFO_FIELDS).join(", ") + ", is_healthcare, updated_at FROM business_info WHERE lead_id = ?"
+    ).bind(lead.id).first();
+    return json(200, { business: lead.business, plan: lead.plan, info: info || null });
+  }
+
+  const cols = Object.keys(INFO_FIELDS);
+  const vals = cols.map((k) => clean(data[k], INFO_FIELDS[k]) || null);
+  const healthcare = data.is_healthcare === "on" || data.is_healthcare === true ? 1 : 0;
+  await env.DB.prepare(
+    "INSERT INTO business_info (lead_id, " + cols.join(", ") + ", is_healthcare) VALUES (?, " +
+      cols.map(() => "?").join(", ") + ", ?) ON CONFLICT (lead_id) DO UPDATE SET " +
+      cols.map((k) => k + " = excluded." + k).join(", ") +
+      ", is_healthcare = excluded.is_healthcare, updated_at = datetime('now')"
+  ).bind(lead.id, ...vals, healthcare).run();
   return json(200, { ok: true });
 }
 
@@ -76,6 +130,7 @@ export default {
       if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
       return saveLead(request, env, url.pathname === "/api/report" ? "report" : "signup");
     }
+    if (url.pathname === "/api/business-info") return businessInfo(request, env);
     return env.ASSETS.fetch(request);
   },
 };
