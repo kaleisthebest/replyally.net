@@ -22,6 +22,7 @@ a { color: var(--harbor); }
 .card h2 { margin-top: 0; }
 form label { display: block; font-weight: 500; color: var(--ink); margin-top: 18px; }
 form .hint { display: block; font-weight: 400; font-size: 0.9rem; color: var(--muted); }
+input[type=radio] { width: 18px; height: 18px; }
 input[type=text], textarea { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
 textarea { min-height: 84px; resize: vertical; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; }
@@ -37,6 +38,7 @@ textarea { min-height: 84px; resize: vertical; }
 .link-box { display: flex; gap: 8px; margin-top: 8px; }
 .link-box input { flex: 1; min-width: 0; margin-top: 0; font-size: 0.9rem; }
 #info-status { margin: 0; font-size: 0.95rem; }
+[hidden] { display: none !important; }
 .hp { position: absolute; left: -9999px; }
 </style>
 </head>
@@ -83,6 +85,27 @@ textarea { min-height: 84px; resize: vertical; }
     <p id="info-status" role="status"></p>
   </form>
 </section>
+<section class="card" id="settings" hidden>
+  <h2>How replies are posted</h2>
+  <p id="mode-now"></p>
+  <form id="mode-form" novalidate>
+    <label class="check" for="m-approve"><input type="radio" id="m-approve" name="mode" value="approve"> <span><strong>Let me review every reply first,</strong> including 4 and 5 star reviews. Nothing is posted until I approve it.</span></label>
+    <label class="check" for="m-auto"><input type="radio" id="m-auto" name="mode" value="auto"> <span><strong>Yes, post replies automatically.</strong> I authorize Reply Ally to write and publish replies to 4 and 5 star Google reviews on the profile(s) I listed at signup, in my business's name, without asking me to approve each one. Replies to 1 to 3 star reviews, and any review about a legal, health, safety or billing issue, are sent to me to approve first. I'll be told about every reply within 48 hours. I can switch to approve-first or stop at any time by emailing hello@replyally.net or by removing Reply Ally as a Manager of my profile.</span></label>
+    <div class="notice" id="health-mode-notice" hidden>
+      <p>For healthcare practices, automatic replies are short, fixed and generic. They never confirm that a reviewer is a patient or mention any health details.</p>
+    </div>
+    <div id="baa-update" hidden>
+      <p class="notice">To turn on automatic replies, please accept the updated <a href="/baa" target="_blank" rel="noopener">Business Associate Agreement</a> (version <span id="baa-ver"></span>). It adds the choice of automatic posting for 4 and 5 star reviews. Nothing else changes.</p>
+      <label for="m-signer">Your full name<input type="text" id="m-signer" name="baa_signer_name" maxlength="120" autocomplete="name"></label>
+      <label for="m-title">Your title<input type="text" id="m-title" name="baa_signer_title" maxlength="120" placeholder="Owner, practice manager"></label>
+      <label class="check" for="m-baa"><input type="checkbox" id="m-baa" name="baa_agree"> <span>I have read and agree to the updated Reply Ally Business Associate Agreement on behalf of the practice, and I'm authorized to sign it for the practice.</span></label>
+    </div>
+    <div class="row">
+      <button class="btn" type="submit">Save my choice</button>
+    </div>
+    <p id="mode-status" role="status"></p>
+  </form>
+</section>
 <p id="no-link" hidden>Want to tell us how you like to sound? Your welcome email has a private link to an optional page about your business. You can also just reply to that email.</p>
 </main>
 <script>
@@ -107,6 +130,12 @@ textarea { min-height: 84px; resize: vertical; }
   function showNoLink() { document.getElementById('no-link').hidden = false; }
   if (!/^[0-9a-f]{32}$/.test(token)) { showNoLink(); return; }
 
+  // Stripe sends the owner here (?plan=X) only after checkout finishes: confirm the signup so the
+  // welcome email can go out. Uses the token this browser saved at signup, not one from a shared link.
+  if (plan && !params.get('t')) {
+    fetch('/api/checkout-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: token, plan: plan }) }).catch(function () {});
+  }
+
   var link = location.origin + '/welcome?t=' + token + '#about';
   document.getElementById('info-link').value = link;
   document.getElementById('copy-link').addEventListener('click', function () {
@@ -117,12 +146,64 @@ textarea { min-height: 84px; resize: vertical; }
     else { document.execCommand('copy'); done(); }
   });
   function syncHealth() { healthNotice.hidden = !health.checked; }
+
+  // Reply settings: switch between review-first and automatic posting.
+  var settingsCard = document.getElementById('settings');
+  var modeForm = document.getElementById('mode-form');
+  var modeStatus = document.getElementById('mode-status');
+  var baaUpdate = document.getElementById('baa-update');
+  var current = null;
+  function describe(st) {
+    document.getElementById('mode-now').textContent = st.reply_mode === 'auto'
+      ? 'Right now, replies to 4 and 5 star reviews are posted automatically. Everything else comes to you to approve first.'
+      : 'Right now, every reply comes to you to approve before it is posted.';
+  }
+  function syncMode() {
+    var auto = document.getElementById('m-auto').checked;
+    var need = !!(current && current.needs_baa_update && auto);
+    baaUpdate.hidden = !need;
+    ['m-signer', 'm-title', 'm-baa'].forEach(function (id) { document.getElementById(id).required = need; });
+  }
+  function showSettings(st) {
+    current = st;
+    settingsCard.hidden = false;
+    describe(st);
+    document.getElementById(st.reply_mode === 'auto' ? 'm-auto' : 'm-approve').checked = true;
+    document.getElementById('health-mode-notice').hidden = !st.is_healthcare;
+    document.getElementById('baa-ver').textContent = st.baa_version;
+    syncMode();
+  }
+  Array.prototype.forEach.call(modeForm.elements.mode, function (r) { r.addEventListener('change', syncMode); });
+  modeForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!modeForm.checkValidity()) {
+      modeStatus.textContent = 'Please enter your name and title and agree to the updated agreement.';
+      modeStatus.style.color = 'var(--bad)';
+      return;
+    }
+    var data = Object.fromEntries(new FormData(modeForm).entries());
+    data.t = token;
+    modeStatus.textContent = 'Saving\u2026';
+    modeStatus.style.color = 'var(--muted)';
+    fetch('/api/reply-mode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (res) {
+        showSettings(res.settings);
+        modeStatus.textContent = 'Saved. We\u2019ll follow this from now on.';
+        modeStatus.style.color = 'var(--ok)';
+      })
+      .catch(function () {
+        modeStatus.textContent = 'Something went wrong, so this wasn\u2019t saved. Please try again, or email hello@replyally.net.';
+        modeStatus.style.color = 'var(--bad)';
+      });
+  });
   health.addEventListener('change', syncHealth);
 
   fetch('/api/business-info?t=' + token)
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (res) {
       section.hidden = false;
+      if (res.settings) showSettings(res.settings);
       if (!plan && res.plan) document.getElementById('plan-line').textContent = 'Your Reply Ally ' + res.plan + ' trial' + (res.business ? ' for ' + res.business : '') + '.';
       var info = res.info;
       if (info) {
