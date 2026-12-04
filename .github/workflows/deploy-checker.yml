@@ -1,0 +1,28 @@
+name: Deploy visibility checker Worker
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["checker/**", ".github/workflows/deploy-checker.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-checker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: node --test checker/worker.test.mjs
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: checker
+          command: deploy
