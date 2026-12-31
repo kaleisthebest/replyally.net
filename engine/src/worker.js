@@ -7,12 +7,15 @@
 //   POST /r/<token>    the owner's decision (action=approve|skip, text or template)
 //   POST /run          run the engine now           (Authorization: Bearer <token>, hashes in engine_tokens)
 //   POST /mock-location {lead_id}  add a fake location for a signup, GOOGLE_MODE=mock only (same auth)
+//   GET  /oauth/google/start      redirect to Google OAuth consent screen
+//   GET  /oauth/google/callback   exchange code for tokens, display refresh token to user
 
 import { runOnce, loadClient, postOne, sha256, settings } from "./engine.js";
 import { googleClient, isDryRun } from "./google.js";
 import { checkReply, healthcareReply, healthcareTemplateKeys } from "./policy.js";
 import { page, renderApproval, renderDone } from "./pages.js";
 import { model } from "./drafter.js";
+import { oauthStart, oauthCallback } from "./oauth.js";
 
 export default {
   async scheduled(event, env, ctx) {
@@ -25,6 +28,8 @@ export default {
       const m = url.pathname.match(/^\/r\/([0-9a-f]{48})$/);
       if (m) return approval(request, env, m[1]);
       if (request.method === "GET" && url.pathname === "/") return json(200, await status(env));
+      if (request.method === "GET" && url.pathname === "/oauth/google/start") return oauthStart(env, request.url);
+      if (request.method === "GET" && url.pathname === "/oauth/google/callback") return oauthCallback(env, request.url);
       if (!(await authorized(request, env))) return json(401, { error: "unauthorized" });
       if (request.method === "POST" && url.pathname === "/run") return json(200, await runOnce(env));
       if (request.method === "POST" && url.pathname === "/mock-location") return addMockLocation(request, env);
